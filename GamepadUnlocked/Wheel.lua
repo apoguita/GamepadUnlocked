@@ -3,7 +3,7 @@ local Layout = ns.Layout
 
 -- The wheels: rings of eight slots, each brought up by a button of its own. A stick picks a slot
 -- by the way it is tilted, and the slot is used when the button is let go, or, if the player
--- prefers, at the button's next press. There are Layout.NUM_WHEELS of them, and each is a job
+-- prefers, at the button's next press. A profile has as many as the player made, each a job
 -- ("Wheel 1", "Wheel 2", ...) that any button can be given: one for the party, one for loot rolls
 -- and grouping up, one for a class's cooldowns...
 --
@@ -33,14 +33,17 @@ local Layout = ns.Layout
 local Wheel = {}
 ns.Wheel = Wheel
 
-Wheel.NUM_SLOTS = 8
+-- A wheel has as many slots as the player wants, from 1 to MAX_SLOTS: the circle is cut into that
+-- many equal parts, the first at the top.
+Wheel.MAX_SLOTS = 12
+Wheel.DEFAULT_SLOTS = 8
 Wheel.DEAD_ZONE = 0.5 -- how far the stick has to be tilted to pick a slot; less is no slot at all
 Wheel.STICKS = { { "right", "Right stick" }, { "left", "Left stick" } }
 Wheel.FIRE_MODES = {
 	{ "release", "When I let go of the button" },
 	{ "press", "When I press the button again" },
 }
--- The eight directions, clockwise from the top: slot 1 is up.
+-- The eight directions, clockwise from the top: a slot is named by the nearest.
 Wheel.DIRECTIONS = { "Up", "Up-right", "Right", "Down-right", "Down", "Down-left", "Left", "Up-left" }
 
 -- The game's commands a slot can take: the macro line that does the same. Only these: the rest of
@@ -81,7 +84,8 @@ local STICK_NAMES = { left = { Left = true, Movement = true }, right = { Right =
 --   on the header:  fc-wheel-fire ("release" or "press"), fc-wheel-stick (the stick's place in
 --                   GetGamePadState().sticks), fc-wheel-dead-zone, fc-wheel-open (the wheel that
 --                   is up), and a frame ref fc-wheel-<n> to each wheel's button
---   on the button:  fc-wheel (its number), fc-open (set while it is up), fc-kind-<i>, fc-value-<i>
+--   on the button:  fc-wheel (its number), fc-slots (how many), fc-open (set while it is up),
+--                   fc-kind-<i>, fc-value-<i>
 local WHEEL_ONCLICK = [=[
 	local press = control:GetAttribute("fc-wheel-fire") == "press"
 	if press and not down then
@@ -110,7 +114,8 @@ local WHEEL_ONCLICK = [=[
 	local sticks = state and state.sticks
 	local stick = sticks and sticks[control:GetAttribute("fc-wheel-stick") or 2]
 	if stick and stick.len and stick.len >= (control:GetAttribute("fc-wheel-dead-zone") or 0.5) then
-		index = floor(((math.deg(math.atan2(stick.x, stick.y)) + 22.5) % 360) / 45) + 1
+		local sector = 360 / (self:GetAttribute("fc-slots") or 8)
+		index = floor(((math.deg(math.atan2(stick.x, stick.y)) + sector / 2) % 360) / sector) + 1
 	end
 	local kind = index and self:GetAttribute("fc-kind-" .. index)
 	if kind == "macrotext" then
@@ -133,11 +138,72 @@ local WHEEL_ONCLICK = [=[
 ---------------------------------------------------------------------------
 -- The wheels and their slots
 ---------------------------------------------------------------------------
--- A wheel's saved record: { name, slots }, made when it is first asked for.
+-- A wheel's saved record: { name, size, slots }, made when it is first asked for. Asking for a
+-- wheel past the last makes the profile have that many.
 function Wheel:Get(wheel)
 	local wheels = ns.db.wheels
 	wheels[wheel] = wheels[wheel] or { slots = {} }
+	if wheel > self:GetCount() then ns.db.wheelCount = wheel end
 	return wheels[wheel]
+end
+
+-- How many wheels the profile has
+function Wheel:GetCount()
+	return ns.db and ns.db.wheelCount or 0
+end
+
+-- How many slots a wheel has
+function Wheel:GetSize(wheel)
+	local record = ns.db.wheels[wheel]
+	return record and record.size or self.DEFAULT_SLOTS
+end
+
+-- Out of combat. A slot past the new size keeps what it holds, unused, in case it comes back.
+function Wheel:SetSize(wheel, size)
+	size = math.max(1, math.min(self.MAX_SLOTS, size))
+	self:Get(wheel).size = size ~= self.DEFAULT_SLOTS and size or nil
+	ns.RequestRefresh()
+end
+
+-- A new wheel after the last, empty. Returns its number, or nil when there are as many as can be.
+function Wheel:Add()
+	local count = self:GetCount()
+	if count >= Layout.MAX_WHEELS then return nil end
+	ns.db.wheelCount = count + 1
+	ns.db.wheels[count + 1] = { slots = {} }
+	ns.RequestRefresh()
+	return count + 1
+end
+
+-- Removes a wheel. The ones after it move up, and every button of the profile that brought one
+-- of them up still does: its job is renumbered. A button that brought this one up has no job
+-- any more (an action slot on a bar; the game's binding on another button). Out of combat.
+function Wheel:Remove(wheel)
+	local count = self:GetCount()
+	if wheel < 1 or wheel > count then return false end
+	local wheels = ns.db.wheels
+	for other = wheel, count do
+		wheels[other] = wheels[other + 1]
+	end
+	ns.db.wheelCount = count - 1
+	local function Renumber(t)
+		for k, v in pairs(t) do
+			if type(v) == "table" then
+				Renumber(v)
+			elseif type(v) == "string" then
+				local n = tonumber(v:match("^cmd:GAMEPADUNLOCKED_WHEEL(%d+)$"))
+				if n == wheel then
+					t[k] = nil
+				elseif n and n > wheel then
+					t[k] = "cmd:GAMEPADUNLOCKED_WHEEL" .. (n - 1)
+				end
+			end
+		end
+	end
+	Renumber(ns.profile.pages)
+	Renumber(ns.profile.extra)
+	ns.RequestRefresh()
+	return true
 end
 
 -- What the player called it, or "Wheel <n>".
@@ -192,7 +258,7 @@ local function LineFor(command)
 	if Layout.GetCommandWheel(command) or command == Layout.CURSOR_COMMAND then
 		return nil -- a wheel, and the pointer, which wants the stick the wheel has
 	end
-	local how, target = ns.Bindings:GetRoleBinding("cmd:" .. command, Layout.SET_NONE, 1)
+	local how, target = ns.Bindings:GetRoleBinding("cmd:" .. command)
 	if how == "click" then
 		return ("/click %s LeftButton true"):format(target)
 	end
@@ -292,19 +358,30 @@ function Wheel:Choices(wheel, index)
 	return choices
 end
 
--- The name of slot `index`, by its direction.
-function Wheel:GetSlotName(index)
-	return ("Slot %d (%s)"):format(index, self.DIRECTIONS[index])
+-- Where slot `index` of a ring of `size` points: its angle, clockwise from the top
+local function SlotAngle(index, size)
+	return (index - 1) * 360 / size
 end
 
--- The slot a stick tilted to x, y points at; nil within the dead zone. Clockwise from the top,
--- the same sum the snippet does, and the one Blizzard's own flyout wheel does
--- (Blizzard_GamepadActionBars/FlyoutRadial.lua).
-function Wheel.IndexFor(x, y)
+-- The direction slot `index` of a wheel points to, by the nearest of the eight names
+function Wheel:GetDirection(wheel, index)
+	local angle = SlotAngle(index, self:GetSize(wheel))
+	return self.DIRECTIONS[math.floor(((angle + 22.5) % 360) / 45) + 1]
+end
+
+-- The name of slot `index` of a wheel, by its direction.
+function Wheel:GetSlotName(wheel, index)
+	return ("Slot %d (%s)"):format(index, self:GetDirection(wheel, index))
+end
+
+-- The slot a stick tilted to x, y points at on a ring of `size`; nil within the dead zone.
+-- Clockwise from the top, the same sum the snippet does.
+function Wheel.IndexFor(x, y, size)
 	if math.sqrt(x * x + y * y) < Wheel.DEAD_ZONE then
 		return nil
 	end
-	return math.floor(((math.deg(math.atan2(x, y)) + 22.5) % 360) / 45) + 1
+	local sector = 360 / (size or Wheel.DEFAULT_SLOTS)
+	return math.floor(((math.deg(math.atan2(x, y)) + sector / 2) % 360) / sector) + 1
 end
 
 -- What the cursor carries, as a slot's content: a spell, an item or a macro; nil for anything else.
@@ -336,11 +413,20 @@ function Wheel:Redraw()
 		return
 	end
 	ring.title:SetText(self:GetName(wheel))
+	local size = self:GetSize(wheel)
 	for index, widget in ipairs(ring.slots) do
-		local picture = self:GetPicture(wheel, index)
-		widget.icon:SetTexture(picture)
-		widget.icon:SetAlpha(picture and 1 or 0)
-		widget.glyph:SetAlpha(picture and 0 or 0.5)
+		if index <= size then
+			local angle = math.rad(SlotAngle(index, size))
+			widget:ClearAllPoints()
+			widget:SetPoint("CENTER", ring, "CENTER", RADIUS * math.sin(angle), RADIUS * math.cos(angle))
+			local picture = self:GetPicture(wheel, index)
+			widget.icon:SetTexture(picture)
+			widget.icon:SetAlpha(picture and 1 or 0)
+			widget.glyph:SetAlpha(picture and 0 or 0.5)
+			widget:Show()
+		else
+			widget:Hide()
+		end
 	end
 	self:Highlight(self.focus)
 end
@@ -368,7 +454,7 @@ local function SlotTooltip(widget)
 	local wheel = Wheel.current
 	GameTooltip:SetOwner(widget, "ANCHOR_RIGHT")
 	GameTooltip:SetText(Wheel:GetSlotLabel(wheel, widget.index), 1, 1, 1)
-	GameTooltip:AddLine(Wheel:GetSlotName(widget.index), 0.37, 0.84, 1)
+	GameTooltip:AddLine(Wheel:GetSlotName(wheel, widget.index), 0.37, 0.84, 1)
 	GameTooltip:AddLine("Drop a spell, item or macro here, drag it off to take it away, or click to give the slot a job.", 0.6, 0.6, 0.6, true)
 	GameTooltip:Show()
 end
@@ -412,8 +498,7 @@ local function CreateSlot(ring, index)
 	local widget = CreateFrame("Button", nil, ring)
 	widget.index = index
 	widget:SetSize(SLOT_SIZE, SLOT_SIZE)
-	local angle = math.rad((index - 1) * 45)
-	widget:SetPoint("CENTER", ring, "CENTER", RADIUS * math.sin(angle), RADIUS * math.cos(angle))
+	-- Its place on the ring is set by Redraw, by how many slots the wheel has
 	local base = widget:CreateTexture(nil, "BACKGROUND")
 	base:SetAllPoints()
 	base:SetTexture(ART .. "Round-Base")
@@ -469,7 +554,7 @@ local function CreateRing()
 	ring.label:SetWidth(RADIUS * 1.3)
 	ring.label:SetWordWrap(true)
 	ring.slots = {}
-	for index = 1, Wheel.NUM_SLOTS do
+	for index = 1, Wheel.MAX_SLOTS do
 		ring.slots[index] = CreateSlot(ring, index)
 	end
 	-- Setting a wheel up: a button to finish.
@@ -484,7 +569,7 @@ local function CreateRing()
 		ring:EnableGamePadStick(true)
 		ring:SetScript("OnGamePadStick", function(_, stick, x, y)
 			if STICK_NAMES[ns.db.wheelStick][stick] then
-				Wheel:Highlight(Wheel.IndexFor(x or 0, y or 0))
+				Wheel:Highlight(Wheel.current and Wheel.IndexFor(x or 0, y or 0, Wheel:GetSize(Wheel.current)))
 			end
 		end)
 	end
@@ -573,7 +658,7 @@ end
 function Wheel:Create(header)
 	self.header = header
 	self.buttons = {}
-	for wheel = 1, Layout.NUM_WHEELS do
+	for wheel = 1, Layout.MAX_WHEELS do
 		local button = CreateFrame("Button", "GamepadUnlockedWheel" .. wheel, header, "SecureActionButtonTemplate")
 		button:RegisterForClicks("AnyDown", "AnyUp")
 		button:SetAttribute("fc-wheel", wheel)
@@ -604,9 +689,14 @@ function Wheel:Apply()
 	header:SetAttribute("fc-wheel-stick", StickIndex())
 	header:SetAttribute("fc-wheel-dead-zone", self.DEAD_ZONE)
 	header:SetAttribute("fc-wheel-open", nil)
+	local count = self:GetCount()
 	for wheel, button in ipairs(self.buttons) do
-		for index = 1, self.NUM_SLOTS do
-			local kind, value = self:GetFire(wheel, index)
+		-- A wheel past the last has no slots: its button does nothing
+		local size = wheel <= count and self:GetSize(wheel) or 0
+		button:SetAttribute("fc-slots", math.max(size, 1))
+		for index = 1, self.MAX_SLOTS do
+			local kind, value
+			if index <= size then kind, value = self:GetFire(wheel, index) end
 			button:SetAttribute("fc-kind-" .. index, kind)
 			button:SetAttribute("fc-value-" .. index, value)
 		end
@@ -643,13 +733,13 @@ function Wheel:Describe()
 	local stick = ns.db.wheelStick == "left" and "left stick" or "right stick"
 	local fire = ns.db.wheelFire == "press" and "at the next press" or "on release"
 	local wheels = {}
-	for wheel = 1, Layout.NUM_WHEELS do
+	for wheel = 1, self:GetCount() do
 		local count = 0
-		for index = 1, self.NUM_SLOTS do
+		for index = 1, self:GetSize(wheel) do
 			count = count + (self:GetRole(wheel, index) ~= "none" and 1 or 0)
 		end
 		local key = GetBindingKey(ns.Bindings.WHEEL_COMMANDS[Layout.WHEEL_JOBS[wheel][1]])
-		wheels[wheel] = ("%s (%d slots%s)"):format(self:GetName(wheel), count, key and ", on " .. key or "")
+		wheels[wheel] = ("%s (%d of %d slots%s)"):format(self:GetName(wheel), count, self:GetSize(wheel), key and ", on " .. key or "")
 	end
 	return ("%s, used %s. %s"):format(stick, fire, table.concat(wheels, "; "))
 end

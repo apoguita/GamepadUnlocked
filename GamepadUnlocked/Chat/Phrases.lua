@@ -707,6 +707,11 @@ function P:CreateInput()
         end)
     end
 
+    local now = CK.NewFrame("Button", "GamepadUnlockedPhrasesSendNow")
+    now:SetSize(1, 1)
+    now:RegisterForClicks("AnyDown")
+    now:SetScript("OnClick", function() ns.Try(P.SendNow, P) end)
+
     local s = CK.NewFrame("Button", SEND_BUTTON, nil, "SecureActionButtonTemplate")
     s:SetAttribute("type", "macro")
     s:SetAttribute("macrotext", "")
@@ -770,6 +775,77 @@ end
 -- A button the window is using right now (see CK:HoldsKey)
 function P:HoldsKey(button)
     return self.bound == true and (button == "PAD1" or NAV[button] ~= nil)
+end
+
+---------------------------------------------------------------------------
+-- In a fight (as the keyboard's, Input.lua): the window's keys lie over the
+-- bar's, bound by its secure header. A sends with an ordinary button
+-- (P:SendNow), B closes with a secure one.
+---------------------------------------------------------------------------
+local FIGHT_SEND = "GamepadUnlockedPhrasesSendNow"
+
+function P:DefineOverlay()
+    local keys = { PAD1 = FIGHT_SEND, PAD2 = "GamepadUnlockedPhrasesClose" }
+    for key, name in pairs(NAV) do
+        if key ~= "ESCAPE" and name ~= "B" then keys[key] = padButton(key) end
+    end
+    ns.Bindings:DefineOverlay("phrases", keys, not CK:Enabled())
+end
+
+-- The button with the Quick phrases job, after its secure half (see
+-- CK:OnOpenerPressed)
+function P:OnOpenerPressed()
+    if not InCombatLockdown() then return self:Toggle() end
+    local open = ns.Bindings:GetOverlay() == "phrases"
+    if open and not self.active then
+        self:Open(nil)
+    elseif not open and self.active then
+        self:Close("closed")
+    end
+end
+
+-- A in a fight: the phrase sent on the channel picked; anything else A does
+-- as always
+function P:SendNow()
+    if not self.active then return end
+    if not (self:WillSend() and not self.field) then return self:Press("A") end
+    local _, _, text = self:Focused()
+    text = P.Clean(text)
+    if isCommand(text) then
+        if UIErrorsFrame then UIErrorsFrame:AddMessage(L.COMMAND_COMBAT, 1, 0.1, 0.1, 1) end
+        return
+    end
+    local i = listIndex(self.channel)
+    local attrs = i and CK.CHANNEL_LIST[i].attrs(CK) or { chatType = "SAY" }
+    local target = attrs.chatType == "CHANNEL" and attrs.channelTarget or attrs.tellTarget
+    local send = C_ChatInfo and C_ChatInfo.SendChatMessage or SendChatMessage
+    send(text, attrs.chatType or "SAY", nil, target)
+    self:Close("sent")
+end
+
+-- Open as a fight starts: its keys go to the header
+function P:EnterFight()
+    if not self.active then return end
+    if not (ns.IsActive() and ns.Bindings.header) then
+        return self:Close("combat")
+    end
+    ns.Bindings:SetOverlay("phrases")
+    if self.frame then ClearOverrideBindings(self.frame) end
+    self.bound = false
+    self.held = nil
+    CK:SyncInput()
+    if ns.Bindings:IsSuspended() then
+        -- Another window still has the bar: no keys for this one in the fight
+        ns.Bindings:SetOverlay(nil)
+        self:Close("combat")
+    end
+end
+
+function P:LeaveFight()
+    if ns.Bindings.header and ns.Bindings:GetOverlay() == "phrases" then
+        ns.Bindings:SetOverlay(nil)
+        if self.active then self:Bind() end
+    end
 end
 
 function P:OnUpdate()
@@ -1082,7 +1158,7 @@ end
 -- chatAttrs, channelIndex }), brought back when it closes
 function P:Open(from)
     if not CK:Enabled() then return false end
-    if CK:BlockedByCombat() then return false end
+    if CK:BlockedByCombat("phrases") then return false end
     self:Build()
     self.from = from
     self.active = true
@@ -1157,6 +1233,9 @@ function P:Close(reason)
     self.active = false
     self.ask = nil
     self:Unbind()
+    if not InCombatLockdown() and ns.Bindings and ns.Bindings:GetOverlay() == "phrases" then
+        ns.Bindings:SetOverlay(nil)
+    end
     if self.frame then self.frame:Hide() end
     local from = self.from
     self.from = nil
@@ -1192,4 +1271,5 @@ function P:Toggle()
     end
 end
 
-ns.On("PLAYER_REGEN_DISABLED", function() P:Close("combat") end)
+ns.On("PLAYER_REGEN_DISABLED", function() P:EnterFight() end)
+ns.On("PLAYER_REGEN_ENABLED", function() P:LeaveFight() end)

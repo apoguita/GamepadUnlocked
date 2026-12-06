@@ -10,91 +10,108 @@ ns.ART = "Interface\\AddOns\\" .. ADDON .. "\\Art\\"
 ---------------------------------------------------------------------------
 -- Saved settings
 ---------------------------------------------------------------------------
--- Slot order everywhere in this addon (same as Blizzard's controller bars):
+-- Everything is organized top to bottom (redesign-plan.md):
+--
+--   Profile  a complete set of everything functional, as if it were another character: its pages,
+--            what every button does and holds, its extra buttons, its wheels, how it is worked.
+--            A character has as many as it likes; one is loaded at a time. One can be tied to a
+--            talent group, so that it loads when that group does, and any can be loaded by hand.
+--   Page     32 buttons in a row of the controller's slots: four bars.
+--   Bar      eight buttons, Top, Left, Right and Bottom, as the game names them: reached with no
+--            modifier, LT, RT and LT + RT. Each can be turned off, page by page.
+--   Button   an action slot, or a job.
+--
+-- How the bar looks is not part of any profile: it stays the same whichever is loaded.
+--
+-- Saved per character in GamepadUnlockedSetupDB:
+--   look      appearance (LOOK below)
+--   profiles  [id] = profile; order = { ids }, active = id, nextId
+--   specLists [talent group] = { profile ids }: Primary's (1) and Secondary's (2) profiles; the
+--             first loads when the talents are switched to, Switch profile goes through the rest
+--   ...       and the character's own bookkeeping (CHARACTER below)
+-- The settings of versions up to 1.8 (GamepadUnlockedCharacterDB and the account's) are left in
+-- the save file as they were, untouched: this version does not read them.
+--
+-- Button order everywhere in this addon (same as Blizzard's controller bars):
 --        2            6
 --     1     3      5     7        1-4 = D-pad left/up/right/down
 --        4            8           5-8 = face left/top/right/bottom
-local DEFAULTS = {
-	enabled = true,
-	toggleLayers = true,
+
+-- How the bar looks. The same in every profile.
+local LOOK = {
 	locked = true,
 	scale = 1,
 	point = { 0, 270 },    -- centre of the bar, measured from the bottom-centre of the screen
-	activeScale = 1.2,     -- the set you are holding grows by this much
-	inactiveAlpha = 0.8,   -- the other sets fade to this
+	activeScale = 1.2,     -- the bar you are holding grows by this much
+	inactiveAlpha = 0.8,   -- the other bars fade to this
+	labelStyle = "auto",   -- auto | xbox | playstation | nintendo
+	glyphAlpha = 0.5,      -- how visible the large symbol on an empty button is (0: off)
+	badgeAlpha = 1,        -- how visible the small symbol in the corner of a button in use is (0: hidden)
 	cooldownNumbers = true, -- count down the seconds left on a slot that is on cooldown
 	procGlow = true,       -- glow a button whose spell has procced, or has come free for a moment
+	showPager = true,      -- the page selector under the RT + LT bar
+	pagerTop = false,      -- the page selector over the Main bar instead
+	interactCue = true,    -- a button with Interact shows what it would do right now
+	partyDark = true,      -- a button that targets a party member is dark while nobody is there
+	formLit = true,        -- a stance or form button is lit while in it, dark while it cannot be used
+	minimapIcon = true,    -- a button on the minimap that opens and closes the settings (Minimap.lua)
+	minimapAngle = 215,    -- where on the minimap's edge it sits, in degrees
+}
+
+-- The character's own: not a setting of any profile.
+local CHARACTER = {
+	enabled = true,
+	ranks = {},            -- what Ranks.lua last saw in each slot
+	cvarBackup = {},       -- the player's own value of every console variable we changed
+	cvarApplied = {},      -- the value we changed it to
+	formNotes = {},
+	introShown = false,
+	mouseHintShown = false,
+	console = {},          -- the settings window (Console.lua): { tab, section = { [tab] = section }, pos }
+}
+
+-- A profile's settings: how the controller works. Everything functional that is not a button.
+local PROFILE = {
+	toggleLayers = true,   -- press a modifier to lock its bar (off: hold it)
+	keys = { "PADDLEFT", "PADDUP", "PADDRIGHT", "PADDDOWN", "PAD3", "PAD4", "PAD2", "PAD1" },
 	keepRanks = true,      -- move a spell on the controller's slots up when a new rank of it is learned
-	ranks = {},            -- per character, what Ranks.lua last saw in each slot
-	labelStyle = "auto",   -- auto | xbox | playstation | nintendo
-	slotSource = "gamepad", -- gamepad (Blizzard's controller-bar slots) | bars (regular action bar slots)
-	page = 1,              -- which of Blizzard's three controller-bar pages to show (gamepad source only)
-	pages = true,          -- the page can be turned; off, the bar stays on the one above
-	showPager = true,      -- the page selector under the bottom set (pages can be turned without it, by a bound button)
-	-- What changes with your stance or form: one of Layout.STANCE_CHOICES. Out of the box it is
-	-- "custom", the player's own pick of the four layouts (Layout.STANCE_LAYOUTS) with none of
-	-- them ticked: nothing changes until the player says so. The other choices are older ones
-	-- that picked for the player; /gpu stance still takes them.
-	stanceSet = "custom",
-	stancePicked = false,  -- a setup saved by an older version has been turned into the player's own pick (Layout.AdoptStancePick)
-	stanceMain = false,
-	stanceLT = false,
-	stanceRT = false,
-	stanceBoth = false,
-	-- stancePages = { [page] = { stanceMain = true, ... } }: the same four, ticked page by page
-	-- (Layout.GetPageStance). Not here: a profile without it is given one from the four above.
 	manageGamepad = true,  -- turn controller input (GamePadEnable) on while Gamepad Unlocked is active
 	softInteract = true,   -- make the Interact command pick nearby loot, NPCs and objects by itself
 	interactReach = true,  -- use the Gamepad UI's wider interact arc and range
 	menuNav = true,        -- the D-pad, A and B work the quest and flight master windows (Menus.lua)
-	minimapIcon = true,    -- a button on the minimap that opens and closes the settings (Minimap.lua)
-	minimapAngle = 215,    -- where on the minimap's edge it sits, in degrees
-	frontTargeting = false, -- the enemy the game picks for you has to be in front of you, as in Gamepad UI mode
-	keys = { "PADDLEFT", "PADDUP", "PADDRIGHT", "PADDDOWN", "PAD3", "PAD4", "PAD2", "PAD1" },
-	modKeys = { "PADLTRIGGER", "PADRTRIGGER" },
-	-- What the eight buttons do while no trigger is held:
-	--   "action"      an action slot you can drop things into
-	--   "pass"        Gamepad Unlocked leaves the button to your own key binding
-	--   "cmd:<NAME>"  run a game command (the names used by the Key Bindings screen)
-	-- The top face button (Y) is the mouse button; its role is Layout.CURSOR_ROLE, see Mouse.lua.
-	roles = { "action", "action", "action", "action", "cmd:INTERACTTARGET", "cmd:GAMEPADUNLOCKED_TOGGLECURSOR", "cmd:TOGGLEGAMEMENU", "cmd:JUMP" },
-	layerRoles = {},       -- [trigger set][button]; absent entries are action slots
-	-- What a button does on one page instead of the two above: [page][set 0-3][button]. A job
-	-- given on the bar or in the settings goes here (Layout.SetRole).
-	pageRoles = {},
-	jobsPaged = false,     -- the jobs of an older version, which were on every page, have been moved to their page
-	mainFormSlots = {},    -- [form spell ID] = reserved eight-slot block
-	mainFormRoles = {},    -- [form spell ID][button]; absent entries are action slots
-	-- The wheels (Wheel.lua): [wheel] = { name = what the player called it, slots = [1-8] = what
-	-- the slot does: "cmd:<NAME>" (a job), "spell:<id>", "item:<id>" or "macro:<name>"; an absent
-	-- slot is empty }. Which stick picks, and when the slot is used: "release" as the wheel's button
-	-- is let go, "press" at the button's next press. wheelsMade: the first two were filled once.
-	wheels = {},
-	wheelsMade = false,
-	wheelStick = "right",
-	wheelFire = "release",
-	-- The two buttons that are the mouse buttons while the controller's mouse cursor is out: a
-	-- button name, or "game" to leave that one to the game's own setting.
-	mouseMode = true,      -- a button on the bar brings the mouse pointer out; off, that button is an action slot
-	mouseIndex = 6,        -- the no-trigger button that was the mouse button when mouse mode was switched off
-	gamePointer = true,    -- the game may bring its own mouse pointer out (a window opens, a spell is aimed); off, it is told not to
-	specLayouts = true,    -- each talent group has its own jobs and its own slots (Specs.lua)
-	mouseScroll = true,    -- while the pointer is out the two triggers are the mouse wheel, up and down (Mouse.lua)
+	rollTooltip = true,    -- an item being rolled for shows its tooltip (Bindings.lua: ShowRollTooltip)
+	frontTargeting = false, -- the enemy the game picks for you has to be in front of you
+	mouseMode = true,      -- the mouse pointer job works; off, a button with it is an action slot
+	gamePointer = true,    -- the game may bring its own mouse pointer out (a window opens, a spell is aimed)
+	mouseScroll = true,    -- while the pointer is out the two modifiers are the mouse wheel (Mouse.lua)
 	clickLeft = "PADLSTICK",
 	clickRight = "PADRSTICK",
 	cursorSpeed = 1,       -- how fast the stick moves the mouse cursor, as a multiple of the player's own setting
-	mouseHintShown = false, -- the chat line that explains the clicks, said the first time the pointer comes out
-	mouseStep = 0,         -- how far this setup has been brought along by GiveMouseButton
-	stanceNoteShown = false, -- the chat line telling a Druid which buttons change with the form
-	formNotes = {},        -- per character: has been told about a shapeshift on a button that changes with the form
-	plainKeys = {},        -- buttons given a job on the Other buttons page: they are no modifier stand-ins while we are active
-	standIns = {},         -- [Ctrl | Alt | Shift] = the button chosen to be held for combinations, or "none"; one not in here is as the game has it
-	cvarBackup = {},       -- the player's own value of every console variable we changed
-	cvarApplied = {},      -- the value we changed it to
-	introShown = false,
-	console = {},          -- the settings window (Console.lua): { tab, section = { [tab] = section }, pos }
+	-- The wheels (Wheel.lua): [wheel] = { name, size (how many slots, 8 without), slots = [1-12] =
+	-- "cmd:<NAME>", "spell:<id>", "item:<id>" or "macro:<name>" }. wheelCount: how many there are.
+	-- wheelsMade: the first two were filled once.
+	wheels = {},
+	wheelCount = 2,
+	wheelsMade = false,
+	wheelStick = "right",
+	wheelFire = "release",
 }
+
+local DEFAULTS = {}
+for _, part in ipairs({ LOOK, CHARACTER, PROFILE }) do
+	for key, value in pairs(part) do DEFAULTS[key] = value end
+end
 ns.DEFAULTS = DEFAULTS
+ns.LOOK_KEYS, ns.PROFILE_KEYS = {}, {}
+for key in pairs(LOOK) do ns.LOOK_KEYS[key] = true end
+for key in pairs(PROFILE) do ns.PROFILE_KEYS[key] = true end
+
+-- What the eight buttons of the Main bar on page 1 do in a character's first profile. Every
+-- button keeps its own slot underneath, so any of them can be made an action slot.
+local FIRST_JOBS = { nil, nil, nil, nil, "cmd:INTERACTTARGET", "cmd:GAMEPADUNLOCKED_TOGGLECURSOR", "cmd:TOGGLEGAMEMENU", "cmd:JUMP" }
+
+-- What an extra button does in a new profile: the triggers pick the bars.
+local FIRST_EXTRA = { PADLTRIGGER = "cmd:GAMEPADUNLOCKED_MODIFIER1", PADRTRIGGER = "cmd:GAMEPADUNLOCKED_MODIFIER2" }
 
 local function CopyDefaults(dst, src)
 	for key, value in pairs(src) do
@@ -109,6 +126,7 @@ local function CopyDefaults(dst, src)
 	end
 	return dst
 end
+ns.CopyDefaults = CopyDefaults
 
 local function IsOneOf(value, ...)
 	for i = 1, select("#", ...) do
@@ -125,6 +143,7 @@ ns.IsOneOf = IsOneOf
 local function IsRole(value)
 	return type(value) == "string" and (value == "action" or value == "pass" or value == "none" or value:match("^cmd:[%w_]+$") ~= nil)
 end
+ns.IsRole = IsRole
 
 -- What a slot of a wheel can hold (Wheel.lua).
 local function IsWheelRole(value)
@@ -132,168 +151,332 @@ local function IsWheelRole(value)
 		or value:match("^item:%d+$") ~= nil or value:match("^macro:.+$") ~= nil)
 end
 
-local BAR_SETTINGS = {
-	page = true, pages = true, showPager = true, slotSource = true, stanceSet = true,
-	stanceMain = true, stanceLT = true, stanceRT = true, stanceBoth = true, stancePicked = true,
-	stancePages = true,
-}
-
-local function SanitizeBarSettings(bar)
-	if not IsOneOf(bar.page, 1, 2, 3) then bar.page = DEFAULTS.page end
-	if type(bar.pages) ~= "boolean" then bar.pages = DEFAULTS.pages end
-	if type(bar.showPager) ~= "boolean" then bar.showPager = DEFAULTS.showPager end
-	if not IsOneOf(bar.slotSource, "gamepad", "bars") then bar.slotSource = DEFAULTS.slotSource end
-	if not IsOneOf(bar.stanceSet, unpack(ns.Layout.STANCE_CHOICES)) then bar.stanceSet = DEFAULTS.stanceSet end
-	for _, entry in ipairs(ns.Layout.STANCE_LAYOUTS) do
-		if type(bar[entry[1]]) ~= "boolean" then bar[entry[1]] = DEFAULTS[entry[1]] end
-	end
-	if bar.stancePages ~= nil and type(bar.stancePages) ~= "table" then bar.stancePages = nil end
-	ns.Layout.SyncStancePages(bar)
-	if type(bar.stancePicked) ~= "boolean" then bar.stancePicked = DEFAULTS.stancePicked end
+local function IsWhole(value, low, high)
+	return type(value) == "number" and value % 1 == 0 and value >= low and value <= high
 end
 
-local function Sanitize(db)
+local function CleanRoles(roles)
+	if type(roles) ~= "table" then return {} end
+	for index, role in pairs(roles) do
+		if not IsWhole(index, 1, 8) or not IsRole(role) then roles[index] = nil end
+	end
+	return roles
+end
+
+local function SanitizeSettings(s)
 	local function Reset(key)
-		local default = DEFAULTS[key]
-		db[key] = type(default) == "table" and CopyTable(default) or default
+		local default = PROFILE[key]
+		s[key] = type(default) == "table" and CopyTable(default) or default
 	end
-	if type(db.scale) ~= "number" or db.scale < 0.4 or db.scale > 2.5 then Reset("scale") end
-	if type(db.activeScale) ~= "number" or db.activeScale < 1 or db.activeScale > 1.6 then Reset("activeScale") end
-	if type(db.inactiveAlpha) ~= "number" or db.inactiveAlpha < 0.2 or db.inactiveAlpha > 1 then Reset("inactiveAlpha") end
-	if type(db.cursorSpeed) ~= "number" or db.cursorSpeed < 0.25 or db.cursorSpeed > 4 then Reset("cursorSpeed") end
-	if not IsOneOf(db.labelStyle, "auto", "xbox", "playstation", "nintendo") then Reset("labelStyle") end
-	SanitizeBarSettings(db)
-	if type(db.point[1]) ~= "number" or type(db.point[2]) ~= "number" then
-		Reset("point")
+	for key, default in pairs(PROFILE) do
+		if type(default) == "boolean" and type(s[key]) ~= "boolean" then Reset(key) end
 	end
+	if type(s.cursorSpeed) ~= "number" or s.cursorSpeed < 0.25 or s.cursorSpeed > 4 then Reset("cursorSpeed") end
+	if type(s.keys) ~= "table" then Reset("keys") end
 	for i = 1, 8 do
-		if type(db.keys[i]) ~= "string" or db.keys[i] == "" then db.keys[i] = DEFAULTS.keys[i] end
-		if not IsRole(db.roles[i]) then
-			db.roles[i] = DEFAULTS.roles[i]
-		end
+		if type(s.keys[i]) ~= "string" or s.keys[i] == "" then s.keys[i] = PROFILE.keys[i] end
 	end
-	for _, layouts in ipairs({ db.layerRoles, db.mainFormRoles }) do
-		for id, roles in pairs(layouts) do
-			if type(id) ~= "number" or id % 1 ~= 0 or id < 1
-				or (layouts == db.layerRoles and id > 3) or type(roles) ~= "table" then
-				layouts[id] = nil
-			else
-				for index, role in pairs(roles) do
-					if type(index) ~= "number" or index < 1 or index > 8 or index % 1 ~= 0 or not IsRole(role) then
-						roles[index] = nil
-					end
-				end
-			end
-		end
+	for _, key in ipairs({ "clickLeft", "clickRight" }) do
+		local value = s[key]
+		if type(value) ~= "string" or value == "" or (value ~= "game" and value ~= value:upper()) then Reset(key) end
 	end
-	for page, sets in pairs(db.pageRoles) do
-		if type(page) ~= "number" or page % 1 ~= 0 or page < 1 or page > ns.Layout.NUM_PAGES or type(sets) ~= "table" then
-			db.pageRoles[page] = nil
-		else
-			for set, roles in pairs(sets) do
-				if type(set) ~= "number" or set % 1 ~= 0 or set < 0 or set > 3 or type(roles) ~= "table" then
-					sets[set] = nil
-				else
-					for index, role in pairs(roles) do
-						if type(index) ~= "number" or index < 1 or index > 8 or index % 1 ~= 0 or not IsRole(role) then
-							roles[index] = nil
-						end
-					end
-				end
-			end
-		end
-	end
-	db.wheelRoles = nil -- an unreleased build's single wheel
-	for wheel, record in pairs(db.wheels) do
-		if type(wheel) ~= "number" or wheel % 1 ~= 0 or wheel < 1 or wheel > ns.Layout.NUM_WHEELS or type(record) ~= "table" then
-			db.wheels[wheel] = nil
+	if s.clickLeft == s.clickRight then s.clickRight = "game" end
+	if type(s.wheels) ~= "table" then s.wheels = {} end
+	for wheel, record in pairs(s.wheels) do
+		if not IsWhole(wheel, 1, 24) or type(record) ~= "table" then
+			s.wheels[wheel] = nil
 		else
 			if type(record.name) ~= "string" or record.name == "" then record.name = nil end
+			if not IsWhole(record.size, 1, 12) then record.size = nil end
 			if type(record.slots) ~= "table" then record.slots = {} end
 			for index, role in pairs(record.slots) do
-				if type(index) ~= "number" or index < 1 or index > 8 or index % 1 ~= 0 or not IsWheelRole(role) then
-					record.slots[index] = nil
+				if not IsWhole(index, 1, 12) or not IsWheelRole(role) then record.slots[index] = nil end
+			end
+		end
+	end
+	-- As many wheels as there are, the ones with something in them at least (1.x and 2.0 had six)
+	if not IsWhole(s.wheelCount, 0, 24) then s.wheelCount = PROFILE.wheelCount end
+	for wheel in pairs(s.wheels) do
+		if wheel > s.wheelCount then s.wheelCount = wheel end
+	end
+	if not IsOneOf(s.wheelStick, "left", "right") then Reset("wheelStick") end
+	if not IsOneOf(s.wheelFire, "release", "press") then Reset("wheelFire") end
+end
+
+-- A profile as it is kept:
+--   name, settings (PROFILE), pageCount, page,
+--   pages[page] = { name (given by the player, or none), off = { [bar] = true }, jobs = { [bar] = { [index] = role } },
+--                   versions = { [bar] = { [form spell] = { block = n, jobs = { [index] = role } } } } }
+--   extra[key] = { perPage, perStance, jobs = { all = role, page = { [page] = role },
+--                  stance = { [spell] = role }, both = { [page] = { [spell] = role } } } }
+--   slots = { [slot] = what it held }: written down while another profile is loaded (Profiles.lua)
+local MAX_PAGES = 22 -- more than the controller's slots can ever hold: Layout.GetBudget says how many fit
+
+local function SanitizeProfile(profile)
+	if type(profile.name) ~= "string" or profile.name == "" then profile.name = "Profile" end
+	if type(profile.settings) ~= "table" then profile.settings = {} end
+	CopyDefaults(profile.settings, PROFILE)
+	SanitizeSettings(profile.settings)
+	-- A wheel a button of the profile brings up is one of its wheels
+	local function Scan(t)
+		for _, v in pairs(t) do
+			if type(v) == "table" then
+				Scan(v)
+			elseif type(v) == "string" then
+				local wheel = tonumber(v:match("^cmd:GAMEPADUNLOCKED_WHEEL(%d+)$"))
+				if wheel and wheel <= 24 and wheel > profile.settings.wheelCount then profile.settings.wheelCount = wheel end
+			end
+		end
+	end
+	if type(profile.pages) == "table" then Scan(profile.pages) end
+	if type(profile.extra) == "table" then Scan(profile.extra) end
+	if not IsWhole(profile.pageCount, 1, MAX_PAGES) then profile.pageCount = 1 end
+	if type(profile.pages) ~= "table" then profile.pages = {} end
+	for page in pairs(profile.pages) do
+		if not IsWhole(page, 1, MAX_PAGES) then profile.pages[page] = nil end
+	end
+	for page = 1, profile.pageCount do
+		local record = profile.pages[page]
+		if type(record) ~= "table" then
+			record = {}
+			profile.pages[page] = record
+		end
+		if type(record.name) ~= "string" or record.name == "" then record.name = nil end
+		if type(record.off) ~= "table" then record.off = {} end
+		if type(record.jobs) ~= "table" then record.jobs = {} end
+		if type(record.versions) ~= "table" then record.versions = {} end
+		for bar in pairs(record.off) do
+			if not IsWhole(bar, 0, 3) or record.off[bar] ~= true then record.off[bar] = nil end
+		end
+		for bar, roles in pairs(record.jobs) do
+			if not IsWhole(bar, 0, 3) then record.jobs[bar] = nil else record.jobs[bar] = CleanRoles(roles) end
+		end
+		for bar, forms in pairs(record.versions) do
+			if not IsWhole(bar, 0, 3) or type(forms) ~= "table" then
+				record.versions[bar] = nil
+			else
+				for spell, version in pairs(forms) do
+					if type(spell) ~= "number" or type(version) ~= "table" or not IsWhole(version.block, 1, MAX_PAGES * 4) then
+						forms[spell] = nil
+					else
+						version.jobs = CleanRoles(version.jobs)
+					end
 				end
 			end
 		end
 	end
-	if type(db.wheelsMade) ~= "boolean" then Reset("wheelsMade") end
-	if not IsOneOf(db.wheelStick, "left", "right") then Reset("wheelStick") end
-	if not IsOneOf(db.wheelFire, "release", "press") then Reset("wheelFire") end
-	for i = 1, 2 do
-		if type(db.modKeys[i]) ~= "string" or db.modKeys[i] == "" then db.modKeys[i] = DEFAULTS.modKeys[i] end
-	end
-	-- A click button has to be a button name. It cannot be a trigger (a held trigger must stay a
-	-- trigger) and the two clicks cannot share one; either falls back to the game's own setting.
-	for _, key in ipairs({ "clickLeft", "clickRight" }) do
-		local value = db[key]
-		if type(value) ~= "string" or value == "" or (value ~= "game" and value ~= value:upper()) then
-			value = DEFAULTS[key]
-		end
-		if value == db.modKeys[1] or value == db.modKeys[2] then
-			value = "game"
-		end
-		db[key] = value
-	end
-	if db.clickLeft == db.clickRight then
-		db.clickRight = "game"
-	end
-	for character, record in pairs(db.ranks) do
-		if type(record) ~= "table" then db.ranks[character] = nil end
-	end
-	for character, told in pairs(db.formNotes) do
-		if told ~= true then db.formNotes[character] = nil end
-	end
-	for key, plain in pairs(db.plainKeys) do
-		if type(key) ~= "string" or key ~= key:upper() or plain ~= true then db.plainKeys[key] = nil end
-	end
-	local seen = {}
-	for _, key in ipairs(ns.Layout.OTHER_KEYS) do seen[key] = true end
-	local extraKeys = {}
-	if type(db.extraKeys) == "table" then
-		for _, key in ipairs(db.extraKeys) do
-			if type(key) == "string" and key ~= "" and key == key:upper() and not seen[key] then
-				extraKeys[#extraKeys + 1] = key
-				seen[key] = true
+	if not IsWhole(profile.page, 1, profile.pageCount) then profile.page = 1 end
+	if type(profile.extra) ~= "table" then profile.extra = {} end
+	for key, record in pairs(profile.extra) do
+		if type(key) ~= "string" or key == "" or key ~= key:upper() or type(record) ~= "table" then
+			profile.extra[key] = nil
+		else
+			record.perPage = record.perPage == true or nil
+			record.perStance = record.perStance == true or nil
+			if type(record.jobs) ~= "table" then record.jobs = {} end
+			local jobs = record.jobs
+			if jobs.all ~= nil and not IsRole(jobs.all) then jobs.all = nil end
+			for _, name in ipairs({ "page", "stance" }) do
+				if type(jobs[name]) ~= "table" then jobs[name] = {} end
+				for id, role in pairs(jobs[name]) do
+					if not IsRole(role) then jobs[name][id] = nil end
+				end
 			end
-		end
-	else
-		-- Earlier versions kept the bindings but only displayed the last captured key.
-		for key in pairs(db.plainKeys) do
-			if key ~= "" and not seen[key] then extraKeys[#extraKeys + 1] = key end
-		end
-		table.sort(extraKeys)
-	end
-	db.extraKeys = extraKeys
-	db.mouseTipShown = nil -- used by 1.2.0 only
-	-- Version 1.3.0 kept its own notes on the mouse button. Its "given" meant the button had no
-	-- job before, which is what "pass" says now; anything else it wrote is dropped.
-	db.mouseButtonSet = nil
-	if db.mouseNews == "given" then
-		db.mouseNews = "pass"
-	end
-	if type(db.mouseStep) ~= "number" then Reset("mouseStep") end
-	if db.mouseNews ~= nil and not IsRole(db.mouseNews) then db.mouseNews = nil end
-	for _, key in ipairs({ "mouseMode", "gamePointer", "frontTargeting", "minimapIcon", "menuNav", "toggleLayers", "mouseScroll", "specLayouts" }) do
-		if type(db[key]) ~= "boolean" then Reset(key) end
-	end
-	for modifier, button in pairs(db.standIns) do
-		local isName = type(button) == "string" and button ~= "" and (button == "none" or button == button:upper())
-		if not IsOneOf(modifier, "Ctrl", "Alt", "Shift") or not isName then db.standIns[modifier] = nil end
-	end
-	if not IsOneOf(db.mouseIndex, 1, 2, 3, 4, 5, 6, 7, 8) then Reset("mouseIndex") end
-	-- The chat channel this character wrote on last with the chat keyboard (Chat/Message.lua).
-	if db.chatChannel ~= nil and (type(db.chatChannel) ~= "table" or type(db.chatChannel.chatType) ~= "string") then
-		db.chatChannel = nil
-	end
-	-- With mouse mode off no button is the mouse button: one that still says so is an action slot.
-	if not db.mouseMode then
-		for index = 8, 1, -1 do
-			if ns.Layout.IsCursorRole(db.roles[index]) then
-				db.roles[index], db.mouseIndex = "action", index
+			if type(jobs.both) ~= "table" then jobs.both = {} end
+			for page, forms in pairs(jobs.both) do
+				if type(forms) ~= "table" then jobs.both[page] = nil else
+					for spell, role in pairs(forms) do
+						if not IsRole(role) then forms[spell] = nil end
+					end
+				end
 			end
 		end
 	end
+	if profile.slots ~= nil and type(profile.slots) ~= "table" then profile.slots = nil end
+end
+ns.SanitizeProfile = SanitizeProfile
+
+-- A new profile: the defaults, one page, every button an action slot (jobs: FIRST_JOBS for a
+-- character's first profile), the triggers on the LT and RT bars.
+function ns.NewProfile(name, first)
+	local profile = { name = name, settings = CopyDefaults({}, PROFILE), pageCount = 1, page = 1, pages = {}, extra = {} }
+	profile.pages[1] = { off = {}, jobs = { [0] = {} }, versions = {} }
+	if first then
+		for index = 1, 8 do profile.pages[1].jobs[0][index] = FIRST_JOBS[index] end
+	end
+	for key, role in pairs(FIRST_EXTRA) do
+		profile.extra[key] = { jobs = { all = role, page = {}, stance = {}, both = {} } }
+	end
+	SanitizeProfile(profile)
+	return profile
+end
+
+local function SanitizeSetup(setup)
+	local function Reset(key)
+		local default = DEFAULTS[key]
+		local store = LOOK[key] ~= nil and setup.look or setup
+		store[key] = type(default) == "table" and CopyTable(default) or default
+	end
+	if type(setup.look) ~= "table" then setup.look = {} end
+	CopyDefaults(setup.look, LOOK)
+	CopyDefaults(setup, CHARACTER)
+	local look = setup.look
+	if type(look.scale) ~= "number" or look.scale < 0.4 or look.scale > 2.5 then Reset("scale") end
+	if type(look.activeScale) ~= "number" or look.activeScale < 1 or look.activeScale > 1.6 then Reset("activeScale") end
+	if type(look.inactiveAlpha) ~= "number" or look.inactiveAlpha < 0.2 or look.inactiveAlpha > 1 then Reset("inactiveAlpha") end
+	if not IsOneOf(look.labelStyle, "auto", "xbox", "playstation", "nintendo") then Reset("labelStyle") end
+	if type(look.glyphAlpha) ~= "number" or look.glyphAlpha < 0 or look.glyphAlpha > 1 then Reset("glyphAlpha") end
+	if type(look.badgeAlpha) ~= "number" or look.badgeAlpha < 0 or look.badgeAlpha > 1 then Reset("badgeAlpha") end
+	if type(look.point[1]) ~= "number" or type(look.point[2]) ~= "number" then Reset("point") end
+	for _, key in ipairs({ "locked", "cooldownNumbers", "procGlow", "showPager", "pagerTop", "interactCue", "partyDark", "formLit", "minimapIcon" }) do
+		if type(look[key]) ~= "boolean" then Reset(key) end
+	end
+	if type(setup.enabled) ~= "boolean" then Reset("enabled") end
+	for character, record in pairs(setup.ranks) do
+		if type(record) ~= "table" then setup.ranks[character] = nil end
+	end
+	if type(setup.profiles) ~= "table" then setup.profiles = {} end
+	for id, profile in pairs(setup.profiles) do
+		if type(id) ~= "number" or type(profile) ~= "table" then
+			setup.profiles[id] = nil
+		else
+			SanitizeProfile(profile)
+		end
+	end
+	-- The order profiles are listed in: every one there is, once.
+	local order, seen = {}, {}
+	if type(setup.order) == "table" then
+		for _, id in ipairs(setup.order) do
+			if setup.profiles[id] and not seen[id] then
+				order[#order + 1], seen[id] = id, true
+			end
+		end
+	end
+	local rest = {}
+	for id in pairs(setup.profiles) do
+		if not seen[id] then rest[#rest + 1] = id end
+	end
+	table.sort(rest)
+	for _, id in ipairs(rest) do order[#order + 1] = id end
+	setup.order = order
+	if #order == 0 then
+		setup.profiles[1] = ns.NewProfile("Main", true)
+		setup.order = { 1 }
+	end
+	local highest = 0
+	for id in pairs(setup.profiles) do highest = math.max(highest, id) end
+	if not IsWhole(setup.nextId, highest + 1, math.huge) then setup.nextId = highest + 1 end
+	if not setup.profiles[setup.active] then setup.active = setup.order[1] end
+	if type(setup.specLists) ~= "table" then setup.specLists = {} end
+	-- One profile per talent group, as this version first kept them: a list of one
+	if type(setup.specLink) == "table" then
+		for group, id in pairs(setup.specLink) do
+			if setup.specLists[group] == nil then setup.specLists[group] = { id } end
+		end
+	end
+	setup.specLink = nil
+	for group, list in pairs(setup.specLists) do
+		if not IsOneOf(group, 1, 2) or type(list) ~= "table" then
+			setup.specLists[group] = nil
+		else
+			local seen, clean = {}, {}
+			for _, id in ipairs(list) do
+				if setup.profiles[id] and not seen[id] then
+					seen[id] = true
+					clean[#clean + 1] = id
+				end
+			end
+			setup.specLists[group] = clean
+		end
+	end
+end
+
+-- The settings the rest of the addon reads, as one table: ns.db.scale is the look's,
+-- ns.db.toggleLayers the loaded profile's, ns.db.enabled the character's. Reading and writing go
+-- to the right place by the name.
+local function StoreFor(key)
+	local setup = ns.setup
+	if LOOK[key] ~= nil then
+		return setup.look
+	elseif PROFILE[key] ~= nil then
+		return ns.profile.settings
+	end
+	return setup
+end
+
+ns.db = nil
+local view = setmetatable({}, {
+	__index = function(_, key) return StoreFor(key)[key] end,
+	__newindex = function(_, key, value) StoreFor(key)[key] = value end,
+})
+
+-- The loaded profile, and the one with that id.
+function ns.GetProfile(id)
+	if id == nil then return ns.profile end
+	return ns.setup.profiles[id]
+end
+
+-- Makes profile `id` the one everything reads. Out of combat; Profiles.lua does the rest of a
+-- switch (the slots).
+function ns.SelectProfile(id)
+	local profile = ns.setup.profiles[id]
+	if not profile then return false end
+	ns.setup.active = id
+	ns.profile = profile
+	return true
+end
+
+---------------------------------------------------------------------------
+-- Every setting, for the settings window and for the config jobs
+---------------------------------------------------------------------------
+-- Every setting can be a button's job: a press goes to the next of its values. { key, label,
+-- values = { { value, label }, ... }, combat }. combat = true: it takes effect at once, in a
+-- fight too; otherwise the game itself keeps the change for the end of the fight (it changes
+-- bindings, console variables or protected frames), and the job says so.
+local ON_OFF = { { true, "On" }, { false, "Off" } }
+ns.SETTINGS = {
+	{ key = "toggleLayers", label = "Bars can be toggled", values = { { true, "On" }, { false, "Off" } }, combat = true },
+	{ key = "locked", label = "Lock the bar's position", values = ON_OFF },
+	{ key = "scale", label = "Bar size", values = { { 0.75, "75%" }, { 1, "100%" }, { 1.25, "125%" }, { 1.5, "150%" } } },
+	{ key = "activeScale", label = "Held bar size", values = { { 1, "100%" }, { 1.2, "120%" }, { 1.4, "140%" } } },
+	{ key = "inactiveAlpha", label = "Other bars", values = { { 0.5, "50%" }, { 0.8, "80%" }, { 1, "100%" } } },
+	{ key = "labelStyle", label = "Button labels", values = { { "auto", "Automatic" }, { "xbox", "Xbox" }, { "playstation", "PlayStation" }, { "nintendo", "Nintendo" } } },
+	{ key = "glyphAlpha", label = "Symbols on empty buttons", values = { { 0, "Off" }, { 0.25, "25%" }, { 0.5, "50%" }, { 1, "100%" } }, combat = true },
+	{ key = "badgeAlpha", label = "Symbols on buttons in use", values = { { 0, "Off" }, { 0.25, "25%" }, { 0.5, "50%" }, { 1, "100%" } }, combat = true },
+	{ key = "cooldownNumbers", label = "Cooldown numbers", values = ON_OFF, combat = true },
+	{ key = "procGlow", label = "Glow when a spell procs", values = ON_OFF, combat = true },
+	{ key = "showPager", label = "Page selector on the bar", values = ON_OFF },
+	{ key = "pagerTop", label = "Page selector on top of the bar", values = ON_OFF },
+	{ key = "interactCue", label = "Interact shows what it would do", values = ON_OFF, combat = true },
+	{ key = "partyDark", label = "Party buttons go dark with nobody there", values = ON_OFF, combat = true },
+	{ key = "formLit", label = "Form buttons light up", values = ON_OFF, combat = true },
+	{ key = "minimapIcon", label = "Minimap button", values = ON_OFF },
+	{ key = "keepRanks", label = "Keep spells at their newest rank", values = ON_OFF, combat = true },
+	{ key = "manageGamepad", label = "Turn on controller input", values = ON_OFF },
+	{ key = "softInteract", label = "Interact finds things by itself", values = ON_OFF },
+	{ key = "interactReach", label = "Gamepad UI interact reach", values = ON_OFF },
+	{ key = "frontTargeting", label = "Gamepad UI enemy targeting", values = ON_OFF },
+	{ key = "menuNav", label = "Controller in quest and flight windows", values = ON_OFF },
+	{ key = "rollTooltip", label = "Tooltip of an item being rolled for", values = ON_OFF, combat = true },
+	{ key = "mouseMode", label = "Mouse mode", values = ON_OFF },
+	{ key = "gamePointer", label = "The game may bring the pointer out", values = ON_OFF },
+	{ key = "mouseScroll", label = "The modifiers are the mouse wheel", values = ON_OFF },
+	{ key = "cursorSpeed", label = "Pointer speed", values = { { 0.5, "50%" }, { 1, "100%" }, { 1.5, "150%" }, { 2, "200%" } } },
+	{ key = "wheelStick", label = "Wheels: picked with", values = { { "right", "Right stick" }, { "left", "Left stick" } } },
+	{ key = "wheelFire", label = "Wheels: slot is used", values = { { "release", "On release" }, { "press", "On next press" } } },
+}
+ns.SETTING_BY_KEY = {}
+for _, setting in ipairs(ns.SETTINGS) do ns.SETTING_BY_KEY[setting.key] = setting end
+
+-- The value after the current one, and its label.
+function ns.NextSettingValue(key)
+	local setting = ns.SETTING_BY_KEY[key]
+	local current, at = ns.db[key], 0
+	for i, value in ipairs(setting.values) do
+		if value[1] == current then at = i end
+	end
+	local nextValue = setting.values[at % #setting.values + 1]
+	return nextValue[1], nextValue[2]
 end
 
 ---------------------------------------------------------------------------
@@ -450,9 +633,13 @@ function ns.IsGamepadUI()
 		and C_InputInterfaceStyle.GetCurrentStyle() == Enum.InputDeviceInterfaceType.Gamepad
 end
 
+-- The bars live in the controller's own slots (Layout.lua): a client without enough of them
+-- (one page's worth) has nothing for the bar to show, and Gamepad Unlocked stays idle.
 function ns.IsActive()
-	return ns.db.enabled and not ns.IsGamepadUI()
+	return ns.db.enabled and not ns.IsGamepadUI() and ns.Layout.HasGamepadSlots()
 end
+
+local saidNoSlots = false
 
 local built = false
 
@@ -473,6 +660,10 @@ function ns.Refresh()
 		ns.Mouse:Apply()
 		ns.Ranks:CheckSoon() -- ranks learned while Gamepad Unlocked was off or idle
 	else
+		if ns.db.enabled and not ns.IsGamepadUI() and not ns.Layout.HasGamepadSlots() and not saidNoSlots then
+			saidNoSlots = true
+			ns.Print("This client has no controller slots for the bar to keep its buttons in, so Gamepad Unlocked stays idle. Please report it (/gpu status).")
+		end
 		if built then
 			ns.Wheel:Release()
 			ns.Bindings:Clear()
@@ -503,88 +694,12 @@ function ns.IsBuilt()
 	return built
 end
 
-function ns.GetBarProfile()
-	return ns.barProfile or ns.db
-end
-
-function ns.GetSettingStore(key)
-	return BAR_SETTINGS[key] and ns.GetBarProfile() or ns.db
-end
-
--- Which button is a slot and which has a job is kept apart for each talent group as well: these
--- tables of ns.db are the active group's own, kept under db.specLayouts[group] and put in their
--- places in ns.db when the group becomes active, so that everything that reads ns.db.pageRoles
--- reads the active group's. The first group seen takes the tables as they are; one that comes
--- after it starts with a copy.
-local LAYOUT_TABLES = { "roles", "layerRoles", "pageRoles", "mainFormRoles" }
-
-local function SelectSpecLayout(db, group)
-	if not db.specLayouts then
-		return
-	end
-	if type(db.specJobs) ~= "table" then db.specJobs = {} end
-	local layout = db.specJobs[group]
-	if type(layout) ~= "table" then
-		local copy = next(db.specJobs) ~= nil
-		layout = {}
-		for _, key in ipairs(LAYOUT_TABLES) do
-			layout[key] = copy and CopyTable(db[key]) or db[key]
-		end
-		db.specJobs[group] = layout
-	end
-	for _, key in ipairs(LAYOUT_TABLES) do
-		if type(layout[key]) ~= "table" then layout[key] = CopyTable(db[key]) end
-		db[key] = layout[key]
-	end
-	Sanitize(db)
-end
-
--- Forever's primary and secondary talent groups can have the same class specialization.
-local function SelectBarProfile()
-	local getGroup = C_SpecializationInfo and C_SpecializationInfo.GetActiveSpecGroup
-	local group = getGroup and getGroup()
-	if ns.IsSealed(group) or not IsOneOf(group, 1, 2) or ns.activeSpecGroup == group then
-		return false
-	end
-	local db = ns.db
-	if type(db.barProfiles) ~= "table" then db.barProfiles = {} end
-	local profile = db.barProfiles[group]
-	if type(profile) ~= "table" then
-		profile = {}
-		for key in pairs(BAR_SETTINGS) do
-			profile[key] = type(db[key]) == "table" and CopyTable(db[key]) or db[key]
-		end
-		db.barProfiles[group] = profile
-	end
-	SanitizeBarSettings(profile)
-	local first = ns.activeSpecGroup == nil
-	ns.activeSpecGroup, ns.barProfile = group, profile
-	SelectSpecLayout(db, group)
-	if ns.Specs then
-		ns.Specs:OnGroupChanged(first)
-	end
-	return true
-end
-
-local function RefreshBarProfile()
-	if not ns.db then return end
-	ns.RunOutOfCombat("bar-profile", function()
-		if SelectBarProfile() then ns.Refresh() end
-	end)
-end
-
-if C_EventUtils and C_EventUtils.IsEventValid and C_EventUtils.IsEventValid("ACTIVE_TALENT_GROUP_CHANGED") then
-	ns.On("ACTIVE_TALENT_GROUP_CHANGED", RefreshBarProfile)
-end
-ns.On("PLAYER_ENTERING_WORLD", RefreshBarProfile)
-
 -- Called by the secure header (in combat too) each time it has pointed the buttons at their
--- slots, with the page they now show. The page is remembered for the next login; with the
--- regular action bars as the slots there is only one, and the saved page is kept for later.
+-- slots, with the page they now show. The page is remembered for the next login.
 function ns.OnPageShown(page)
 	ns.Bars:OnPageChanged(page)
-	local profile = ns.GetBarProfile()
-	if ns.Layout.GetPageCount() > 1 and profile.page ~= page then
+	local profile = ns.profile
+	if profile.page ~= page and page <= profile.pageCount then
 		profile.page = page
 		-- A button's job belongs to the page: the pictures of the jobs follow it. (Which button
 		-- is a job and which a slot was changed by the secure header already.)
@@ -593,118 +708,23 @@ function ns.OnPageShown(page)
 	end
 end
 
--- The top face button: Y, Triangle, or X on a Nintendo pad.
-local MOUSE_INDEX = 6
-
--- Switches mouse mode on or off. Off, the button that was the mouse button becomes an ordinary
--- action slot: on each page it holds whatever the player drops on it. Which button that was is
--- remembered, and it is the mouse button again when the mode is switched back on, unless the
--- player has given it another job in between, or another button has the job by then.
+-- Switches mouse mode on or off. Off, a button whose job is the mouse pointer is an action slot.
 function ns.SetMouseMode(on)
-	local db = ns.db
-	local Layout = ns.Layout
-	db.mouseMode = on
-	if on then
-		-- A mouse button saved on a page was only hidden while mouse mode was off, and is back.
-		-- With none on any page, the button that was the mouse button is made one again: on every
-		-- page if it was (mouseEveryPage, noted below), on the page being shown otherwise.
-		if not Layout.HasCursorRole() then
-			if db.mouseEveryPage ~= false and db.roles[db.mouseIndex] == "action" and Layout.GetRole(0, db.mouseIndex) == "action" then
-				db.roles[db.mouseIndex] = Layout.CURSOR_ROLE
-			elseif Layout.GetRole(0, db.mouseIndex) == "action" then
-				Layout.SetRole(0, db.mouseIndex, Layout.CURSOR_ROLE)
-			end
-		end
-	else
-		-- A mouse button that is on every page (an older setup's, or with slots that have no
-		-- pages) is taken off, and where it was is remembered. One saved on a page stays saved:
-		-- Layout.GetRole shows it as a slot while mouse mode is off.
-		local everyPage = false
-		for index = 8, 1, -1 do
-			if Layout.IsCursorRole(db.roles[index]) then
-				db.roles[index], db.mouseIndex, everyPage = "action", index, true
-			end
-		end
-		db.mouseEveryPage = everyPage
-		-- This setting does not reach the pointer the game brings out by itself. A player who wants
-		-- no stick pointer at all is told where the switch for that one is.
-		if db.gamePointer and ns.Mouse:IsAvailable() then
-			ns.Print("Mouse mode is off. The game still brings its own pointer out when a window opens: to stop that too, untick \"The game may bring the pointer out\" on the Mouse mode page, or type /gpu gamepointer off.")
-		end
+	ns.db.mouseMode = on
+	if not on and ns.db.gamePointer and ns.Mouse:IsAvailable() then
+		-- This setting does not reach the pointer the game brings out by itself.
+		ns.Print("Mouse mode is off. The game still brings its own pointer out when a window opens: to stop that too, turn off \"The game may bring the pointer out\" (Mouse, in the settings), or type /gpu gamepointer off.")
 	end
 	return ns.RequestRefresh()
-end
-
--- The top face button is the mouse button for every setup, and Gamepad Unlocked binds it, the way it
--- binds Interact. A new setup starts that way. One from an earlier version that has the mouse
--- button on no button at all is given it there, once, whatever the button was doing: up to 1.2
--- it was left to the player's own key binding, and 1.3.0 gave it the job only where it had none,
--- so a player whose Y did something else still had to find the menu entry. What the button was
--- is kept in db.mouseNews until the player has been told, so the chat line can say how to put it
--- back. After that the player's own choice stands, including taking the mouse button off again.
-local MOUSE_STEP = 2 -- 1 was version 1.3.0's
-
-local function GiveMouseButton(db)
-	if db.mouseStep >= MOUSE_STEP then
-		return
-	end
-	db.mouseStep = MOUSE_STEP
-	if not db.mouseMode then
-		return -- the player wants no mouse button
-	end
-	for index = 1, 8 do
-		if ns.Layout.IsCursorRole(db.roles[index]) then
-			return
-		end
-	end
-	db.mouseNews = db.roles[MOUSE_INDEX]
-	db.roles[MOUSE_INDEX] = ns.Layout.CURSOR_ROLE
-end
-
--- Once. Up to 1.8.0 a job was on its button on every page. Jobs belong to a page now, every one
--- of them: the ones the bar starts with on Main (Interact, the game menu, Jump), the mouse
--- button, and whatever the player gave a button on any layout. The ones there were are moved to
--- the page they were most likely given on: the first, or the page the bar was kept on with pages
--- switched off. On the other pages those buttons are slots. It runs after GiveMouseButton, which
--- looks at what Y was doing before.
-local function PageJobs(db)
-	if db.jobsPaged then
-		return
-	end
-	db.jobsPaged = true
-	local page = db.pages == false and IsOneOf(db.page, 1, 2, 3) and db.page or 1
-	local function Move(set, index, role)
-		db.pageRoles[page] = db.pageRoles[page] or {}
-		db.pageRoles[page][set] = db.pageRoles[page][set] or {}
-		if db.pageRoles[page][set][index] == nil then
-			db.pageRoles[page][set][index] = role
-		end
-	end
-	for index = 1, 8 do
-		if db.roles[index] ~= "action" then
-			Move(0, index, db.roles[index])
-			db.roles[index] = "action"
-		end
-	end
-	for set, roles in pairs(db.layerRoles) do
-		for index, role in pairs(roles) do
-			Move(set, index, role)
-		end
-		db.layerRoles[set] = nil
-	end
 end
 
 ---------------------------------------------------------------------------
 -- Coming from FreeControl
 ---------------------------------------------------------------------------
--- Gamepad Unlocked began as a fork of FreeControl, and takes over a player's FreeControl settings
--- once. The game reads an addon's saved settings from a file named after the addon, so FreeControl's
--- can be read only while FreeControl itself is loaded; OptionalDeps in the .toc loads it first. Each
--- of ours that is still empty is given a copy of FreeControl's, with its command and button names
--- changed to ours. FreeControl is then turned off for this character from the next reload, as the
--- two would fight over the controller; another character keeps it until it logs in and is moved too.
--- Key bindings are the game's, kept whichever addons are loaded: those of FreeControl's commands are
--- moved to ours at the first login (ns.MoveFreeControlBindings).
+-- Gamepad Unlocked began as a fork of FreeControl. FreeControl is turned off for this character
+-- from the next reload, as the two would fight over the controller, and key bindings to
+-- FreeControl's commands are moved to ours once (ns.MoveFreeControlBindings). Its settings are
+-- copied into the saved variables of Gamepad Unlocked 1.8, which this version leaves alone.
 local LEGACY_DBS = {
 	{ "GamepadUnlockedDB", "FreeControlDB" },
 	{ "GamepadUnlockedChatDB", "FreeControlChatDB" },
@@ -766,11 +786,6 @@ local function EveryKey()
 	for code = string.byte("A"), string.byte("Z") do
 		keys[#keys + 1] = string.char(code)
 	end
-	if ns.db and type(ns.db.extraKeys) == "table" then
-		for _, key in ipairs(ns.db.extraKeys) do
-			keys[#keys + 1] = key
-		end
-	end
 	local all = {}
 	for _, modifiers in ipairs({ "", "ALT-", "CTRL-", "SHIFT-", "ALT-CTRL-", "ALT-SHIFT-", "CTRL-SHIFT-", "ALT-CTRL-SHIFT-" }) do
 		for _, key in ipairs(keys) do
@@ -796,80 +811,57 @@ function ns.MoveFreeControlBindings()
 	return moved
 end
 
+---------------------------------------------------------------------------
+-- The account's: which buttons the player's controller has
+---------------------------------------------------------------------------
+-- The drawn controller in the settings window shows the buttons the player says the controller
+-- has. The list is the account's, not a profile's: it is the controller in the player's hands,
+-- whichever profile or character is loaded. A button that is not shown is not bound at all.
+--   shown[key] = true | false; absent means the button's default (Layout.EXTRA_KEYS)
+--   added = { key, ... }: keys the player added by pressing them (keyboard keys, unnamed buttons)
+local function SanitizeAccount(account)
+	if type(account.shown) ~= "table" then account.shown = {} end
+	for key, shown in pairs(account.shown) do
+		if type(key) ~= "string" or type(shown) ~= "boolean" then account.shown[key] = nil end
+	end
+	local added, seen = {}, {}
+	if type(account.added) == "table" then
+		for _, key in ipairs(account.added) do
+			if type(key) == "string" and key ~= "" and key == key:upper() and not seen[key] then
+				added[#added + 1], seen[key] = key, true
+			end
+		end
+	end
+	account.added = added
+end
+
 ns.On("ADDON_LOADED", function(_, name)
 	if name ~= ADDON then
 		return
 	end
 	TakeOverFreeControl()
-	if type(GamepadUnlockedCharacterDB) ~= "table" then
-		-- Each character gets its own copy of the old account settings on first login.
-		local legacy = type(GamepadUnlockedDB) == "table" and GamepadUnlockedDB
-		GamepadUnlockedCharacterDB = legacy and CopyTable(legacy) or {}
-	end
-	ns.db = CopyDefaults(GamepadUnlockedCharacterDB, DEFAULTS)
-	ns.activeSpecGroup, ns.barProfile = nil, nil
-	Sanitize(ns.db)
-	GiveMouseButton(ns.db)
-	PageJobs(ns.db)
+	if type(GamepadUnlockedAccountDB) ~= "table" then GamepadUnlockedAccountDB = {} end
+	ns.account = GamepadUnlockedAccountDB
+	SanitizeAccount(ns.account)
+	if type(GamepadUnlockedSetupDB) ~= "table" then GamepadUnlockedSetupDB = {} end
+	ns.setup = GamepadUnlockedSetupDB
+	SanitizeSetup(ns.setup)
+	ns.profile = ns.setup.profiles[ns.setup.active]
+	ns.db = view
 end)
 
--- Said at the first login at which Gamepad Unlocked is in use, which need not be the one that made the change.
-local function SayMouseNews()
-	local was = ns.db.mouseNews
-	if not was or not ns.Mouse:IsEnabled() then
-		return
-	end
-	ns.db.mouseNews = nil
-	local name = ns.Layout.GetButtonName(ns.Layout.SET_NONE, MOUSE_INDEX)
-	local kind, command = ns.Layout.ParseRole(was)
-	local before
-	if kind == "cmd" then
-		before = ("It was \"%s\" before: to put that back, click %s on the bar."):format(ns.Layout.GetCommandInfo(command), name)
-	elseif kind == "action" then
-		before = ("It was an action slot before, and what was in it is still there: to put that back, click %s on the bar."):format(name)
-	else
-		before = ("To give %s another job, click it on the bar."):format(name)
-	end
-	ns.Print(("New: %s is now the mouse button. Press it and the right stick steers a mouse pointer; %s. Press it again to put the pointer away. %s"):format(
-		name, ns.Mouse:DescribeClicks(), before))
-end
-
--- Said once, the first time a Druid logs in: more of their bar changes with the form than a
--- player coming from another class, or from an earlier version, would expect.
-local function SayStanceNote()
-	local db = ns.db
-	if db.stanceNoteShown or ns.GetBarProfile().stanceSet ~= "auto" then
-		return
-	end
-	-- On automatic only a class whose forms replace the whole bar has more than one group.
-	local groups = ns.Layout.GetStanceGroups()
-	if #groups < 2 then
-		return
-	end
-	db.stanceNoteShown = true
-	if ns.IsBuilt() and ns.Bindings.header:GetAttribute("fc-main-forms") then
-		ns.Print("All eight Main buttons have their own action slots in each form. Leave the form to get your normal Main layout back.")
-		return
-	end
-	ns.Print(("Druid: %s change with your form on page %d, so each form has its own buttons there. The %s set, the face buttons and the other pages stay the same in every form: put your shapeshifts there. Stance sets on the settings page (/gpu) changes this."):format(
-		ns.Layout.DescribeStanceGroups(groups), ns.Layout.GetStancePage(), ns.Layout.GetSetName(ns.Layout.SET_BOTH)))
-end
-
 ns.On("PLAYER_LOGIN", function()
-	SelectBarProfile()
+	if ns.Profiles then ns.Profiles:OnLogin() end
 	ns.Options:Create()
 	ns.RunOutOfCombat("refresh", ns.Refresh)
-	if not ns.db.freeControlBindingsMoved then
+	if not ns.setup.freeControlBindingsMoved then
 		ns.RunOutOfCombat("freecontrol-bindings", function()
-			ns.db.freeControlBindingsMoved = true
+			ns.setup.freeControlBindingsMoved = true
 			local moved = ns.MoveFreeControlBindings()
 			if moved > 0 then
 				ns.Print(("Moved %d key binding%s from FreeControl."):format(moved, moved == 1 and "" or "s"))
 			end
 		end)
-	end
-	if ns.tookFreeControlSettings then
-		ns.Print("Your FreeControl settings are now Gamepad Unlocked's: FreeControl was the addon this one grew from.")
 	end
 	if ns.turnedFreeControlOff then
 		ns.Print("FreeControl is turned off for this character from the next reload, as the two would fight over the controller. Type /reload now.")
@@ -882,15 +874,8 @@ ns.On("PLAYER_LOGIN", function()
 	end
 	if not ns.db.introShown then
 		ns.db.introShown = true
-		ns.db.mouseNews = nil -- these lines cover the mouse button
-		ns.Print("Press a trigger to toggle its layer, or press both to toggle the combined layer. Assign Return to main layer under /gpu buttons or Key Bindings.")
-		if ns.Mouse:IsAvailable() and ns.Mouse:GetBarButtonName() then
-			ns.Print(("%s brings out a mouse pointer that the right stick steers; %s."):format(ns.Mouse:GetBarButtonName(), ns.Mouse:DescribeClicks()))
-		end
+		ns.Print("Press LT or RT to switch to the LT or RT bar, or both for the RT + LT bar. Type /gpu to set every button up.")
 	end
-	SayMouseNews()
-	ns.Layout.Prepare()
-	SayStanceNote()
 end)
 
 -- Console variables are saved by the client on the way out, so the player's own values go back first.

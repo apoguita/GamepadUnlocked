@@ -14,6 +14,7 @@ CK.L = setmetatable({
     SEND_COMBAT = "Press Y on the gamepad to send.",
     DRAG_HINT = "Drag to move the keyboard (/gpu keyboard lock to lock)",
     COMBAT_UNAVAILABLE = "Not possible in combat",
+    COMMAND_COMBAT = "Commands are sent outside a fight",
     HELP_MOVE = "Move",
     HELP_TYPE = "Type",
     HELP_CHANNEL = "Channel",

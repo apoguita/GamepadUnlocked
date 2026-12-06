@@ -44,7 +44,7 @@ function CK:OnChatActivated(eb)
         if not eb:HasFocus() then return end
         if CK:IsOpen() and CK.editBox == eb then return end
         if not CK:WantsKeyboard(forced) then return end
-        if CK:BlockedByCombat() then return end
+        if CK:BlockedByCombat("keyboard") then return end
         CK:Open(eb)
     end)
 end
@@ -123,8 +123,8 @@ function CK:Toggle()
         self:CloseChat()
         return
     end
-    -- The keyboard's keys and its send button cannot be set in a fight
-    if self:BlockedByCombat() then return end
+    -- In a fight: only once its secure button has handed its keys over
+    if self:BlockedByCombat("keyboard") then return end
     self.forceOpen = true
     local active = CK.ActiveChatWindow()
     if active and active:HasFocus() then
@@ -161,14 +161,19 @@ ns.On("PLAYER_LOGIN", function()
     if CK.started then return end
     CK.started = true
     local buttons = ns.Bindings.CHAT_BUTTONS
-    ToggleButton(buttons.GAMEPADUNLOCKED_CHATKEYBOARD, function() CK:Toggle() end)
-    ToggleButton(buttons.GAMEPADUNLOCKED_PHRASES, function() CK.Phrases:Toggle() end)
+    -- The keyboard's and the phrases' are secure, made with the bar's header
+    -- (Bindings:Create); without it (Gamepad Unlocked switched off at login),
+    -- ordinary ones stand in
+    if not _G[buttons.GAMEPADUNLOCKED_CHATKEYBOARD] then
+        ToggleButton(buttons.GAMEPADUNLOCKED_CHATKEYBOARD, function() CK:Toggle() end)
+        ToggleButton(buttons.GAMEPADUNLOCKED_PHRASES, function() CK.Phrases:Toggle() end)
+    end
     ToggleButton(buttons.GAMEPADUNLOCKED_SETTINGS, function() ns.Console:Toggle() end)
     CK.Predict:Load()
     CK:HookChat()
     -- The frames are built now and not at the first chat: a fight is no
     -- time to make a secure button
-    if InCombatLockdown() then CK.buildPending = true else CK:BuildUI() end
+    if InCombatLockdown() then CK.buildPending = true else CK:Build() end
 end)
 
 ns.On("PLAYER_LOGOUT", function()
@@ -186,10 +191,17 @@ end)
 ns.On("PLAYER_REGEN_ENABLED", function()
     if CK.buildPending then
         CK.buildPending = false
-        CK:BuildUI()
+        CK:Build()
     end
     CK:OnCombatEnded()
 end)
+
+-- The keyboard and the quick phrases window, with their secure buttons: they
+-- can be opened in a fight, but not made in one
+function CK:Build()
+    self:BuildUI()
+    if self.Phrases then self.Phrases:Build() end
+end
 
 -- The game refused something of ours: let go of the controller at once, so
 -- that its popup can be answered

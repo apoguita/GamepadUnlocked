@@ -75,7 +75,7 @@ end
 -- sends with the secure macro button, B closes
 function CK:OpenStandalone()
     if not (self:Enabled() and self.db.settings.modules.keyboard) then return end
-    if self:BlockedByCombat() then return end
+    if self:BlockedByCombat("keyboard") then return end
     if not self.frame then self:BuildUI() end
     if self:IsOpen() then return end
     self.standalone = true
@@ -676,11 +676,13 @@ end
 ---------------------------------------------------------------------------
 -- Open / close
 ---------------------------------------------------------------------------
--- The keyboard is not available in combat: its keys are override bindings
--- and its send button is a secure one, neither of which an addon can set in
--- a fight. It reopens after combat if the chat is open.
-function CK:BlockedByCombat()
+-- In combat the keyboard opens only by its secure button (the Chat keyboard
+-- job, Input.lua "In a fight"), which hands its keys to the bar's header: its
+-- own override bindings and secure send button cannot be set in a fight.
+function CK:BlockedByCombat(overlay)
     if not InCombatLockdown() then return false end
+    -- Opened in the fight by its secure button: its keys are the header's
+    if overlay and ns.Bindings and ns.Bindings:GetOverlay() == overlay then return false end
     -- Red message in the middle of the screen, like the game's own errors
     if UIErrorsFrame then
         UIErrorsFrame:AddMessage(CK.L.COMBAT_UNAVAILABLE, 1, 0.1, 0.1, 1)
@@ -692,7 +694,7 @@ end
 
 function CK:Open(eb)
     if not (self:Enabled() and self.db.settings.modules.keyboard) then return end
-    if self:BlockedByCombat() then return end
+    if self:BlockedByCombat("keyboard") then return end
     if not self.frame then self:BuildUI() end
     if self.prompt then self:FinishPrompt(false) end
     -- Keep a message typed with the mouse when the chat is reopened, unless
@@ -713,6 +715,13 @@ function CK:Open(eb)
     local sticky = not keep and self:StickyFor(eb) or nil
     if not keep then
         self.buffer = eb:GetText() or ""
+    end
+    -- The message B closed on in a fight comes back (Input.lua)
+    local draft = self.draft
+    self.draft = nil
+    if draft and not keep and self.buffer == "" then
+        self.buffer = draft.text
+        sticky = draft.attrs or sticky
     end
     self.standalone = false
     self.chatAttrs = nil
@@ -747,6 +756,9 @@ function CK:Close(reason)
     if self.frame and self.frame:IsShown() then
         self.frame:Hide()
         self:DisableButtons()
+    end
+    if not InCombatLockdown() and ns.Bindings and ns.Bindings:GetOverlay() == "keyboard" then
+        ns.Bindings:SetOverlay(nil)
     end
     self.closing = false
     self.standalone = false

@@ -72,7 +72,7 @@ local M = {
 	picked = {}, placed = {},
 	opened = {},
 	firstGamepadSlot = 181,
-	lastGamepadSlot = 304, -- three pages of 28 plus five stance bars of 8
+	lastGamepadSlot = 360, -- 22 blocks of 8, as the client reports
 	hasGamepadUI = true,
 	cursorControl = false, -- a stick has been told to steer the mouse pointer
 	freeLook = false,      -- the controller is steering the camera, which hides the pointer
@@ -171,6 +171,12 @@ for _, name in ipairs({ "SetPoint", "ClearAllPoints", "SetAllPoints", "SetSize",
 	-- And Gamepad Unlocked's settings window (Console.lua).
 	"SetSpacing" }) do
 	Region[name] = function(self, ...) self.calls[name] = { ... } end
+end
+-- The colour last given, white without one
+function Region:GetVertexColor()
+	local c = self.calls.SetVertexColor
+	if not c then return 1, 1, 1, 1 end
+	return c[1], c[2], c[3], c[4] or 1
 end
 -- Every picture the addon asks for is noted, so a test can check that the file is there: a
 -- texture the game cannot find is drawn as a bright green square.
@@ -488,6 +494,8 @@ local RESTRICTED = {
 	format = string.format, strsub = string.sub, strlen = string.len, floor = math.floor, max = math.max, min = math.min,
 	-- Blizzard_RestrictedAddOnEnvironment/RestrictedEnvironment.lua lets snippets ask this.
 	UnitExists = function(unit) return unit == "player" or M.units[unit] == true end,
+	-- And this, for a macro condition such as [combat].
+	SecureCmdOptionParse = function(options) return SecureCmdOptionParse(options) end,
 	-- And this: C_GamePad.GetDeviceMappedState(), the sticks with x, y and len each.
 	GetGamePadState = function()
 		local sticks = {}
@@ -1324,8 +1332,9 @@ function PickupAction(slot)
 	-- The real client takes the action out of the slot. Most scenarios only ask what was picked
 	-- up, so that part is modelled where a scenario asks for it (M.pickupRemoves).
 	if M.pickupRemoves and M.actions[slot] then
+		local action = M.actions[slot]
 		M.actions[slot] = nil
-		setCursor("action")
+		setCursor({ kind = "slot", action = action })
 		local depth = M.secure
 		M.secure = 0
 		M.Fire("ACTIONBAR_SLOT_CHANGED", slot)
@@ -1339,7 +1348,16 @@ function PlaceAction(slot)
 	if M.combat and insecure() then error("BLOCKED: PlaceAction in combat", 2) end
 	M.placed[#M.placed + 1] = slot
 	local carried = M.cursor
-	if type(carried) == "table" and carried.kind == "spell" then
+	if type(carried) == "table" and carried.kind == "slot" then
+		-- An action picked up from a slot: it goes in, and what was there is on the cursor.
+		local was = M.actions[slot]
+		M.actions[slot] = carried.action
+		setCursor(was and { kind = "slot", action = was } or nil)
+		local depth = M.secure
+		M.secure = 0
+		M.Fire("ACTIONBAR_SLOT_CHANGED", slot)
+		M.secure = depth
+	elseif type(carried) == "table" and carried.kind == "spell" then
 		if M.refusePlace then return end
 		local was = M.actions[slot]
 		M.actions[slot] = { texture = "spell " .. carried.spell, spell = carried.spell }
@@ -1356,6 +1374,11 @@ function ClearCursor() setCursor(nil) end
 function GetCursorInfo()
 	if type(M.cursor) == "table" and M.cursor.kind == "item" then return "item", M.cursor.item end
 	if type(M.cursor) == "table" and M.cursor.kind == "macro" then return "macro", M.cursor.index end
+	if type(M.cursor) == "table" and M.cursor.kind == "slot" then
+		local a = M.cursor.action
+		if a.item then return "item", a.item end
+		return "spell", nil, nil, a.spell
+	end
 	if type(M.cursor) == "table" then return M.cursor.kind, nil, nil, M.cursor.spell end
 	return M.cursor
 end
@@ -1402,6 +1425,19 @@ end
 C_Spell = C_Spell or {}
 -- Picks a spell up by its number: nothing for one the character does not have right now
 -- (M.unknownSpells, for a spell of the other talent group).
+-- Talent groups: the one that is active (M.talentGroup), and which events this client has
+-- (every one, unless a test says otherwise in M.invalidEvents).
+-- As the Forever client has it: C_SpecializationInfo.GetActiveSpecGroup, 1 for Primary, 2 for
+-- Secondary.
+M.talentGroup = 1
+C_SpecializationInfo = { GetActiveSpecGroup = function() return M.talentGroup end }
+M.invalidEvents = {}
+C_EventUtils = { IsEventValid = function(event) return not M.invalidEvents[event] end }
+function M.SwitchTalentGroup(group)
+	M.talentGroup = group
+	M.Fire("ACTIVE_TALENT_GROUP_CHANGED", group, group == 1 and 2 or 1)
+end
+
 function C_Spell.PickupSpell(spell)
 	if M.combat and insecure() then error("BLOCKED: PickupSpell in combat", 2) end
 	if M.unknownSpells and M.unknownSpells[spell] then return end

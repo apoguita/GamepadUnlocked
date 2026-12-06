@@ -8,7 +8,7 @@
 
 <p align="center">
   <b>The controller cross hotbar for World of Warcraft: Forever, in the normal interface.</b><br>
-  Press LT, RT or both to toggle a layer. Assign Return to main layer under Other buttons or Key Bindings.
+  LT, RT or both reach the LT, RT and RT + LT bars. Profiles, pages, and bars of their own for each stance.
 </p>
 
 <p align="center">
@@ -45,8 +45,8 @@ controller and play.
   <tr>
     <td width="50%" valign="top">
       <img src="curseforge/gallery/02-sets.png" alt="The four sets: no trigger, LT, RT, and LT with RT">
-      <b>32 buttons under your thumbs.</b> Four sets of eight on the D-pad and face buttons: no
-      trigger, LT, RT, and both. The active set grows, and the others step back.
+      <b>32 buttons under your thumbs, on every page.</b> Four bars of eight on the D-pad and face
+      buttons: Main, LT, RT and RT + LT. The held bar grows, and the others step back.
     </td>
     <td width="50%" valign="top">
       <img src="curseforge/gallery/03-drop.png" alt="A spell being dragged onto an empty slot of the bar">
@@ -62,16 +62,16 @@ controller and play.
     </td>
     <td width="50%" valign="top">
       <img src="curseforge/gallery/05-normal-mode.png" alt="A sketch of the normal interface with the Gamepad Unlocked bar as the one thing added">
-      <b>Everything else stays yours.</b> Bumpers and stick clicks are free for whatever targeting
-      you like, the menus are the ones you know, and your action bars are not rearranged.
+      <b>Everything else stays yours.</b> The menus are the ones you know, and your action bars
+      are not rearranged.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
       <img src="curseforge/gallery/06-combat.png" alt="Slots showing a cooldown, out of range, not enough mana, not usable, an item count and an action in progress">
       <b>Made for combat.</b> Sets switch in the middle of a fight, the button sinks under your
-      thumb, and its cooldown shows the moment it starts. The bar follows your stance or form: one
-      set for most classes, two sets and the D-pad for a Druid.
+      thumb, and its cooldown shows the moment it starts. Pages turn and stance versions swap in a
+      fight too.
     </td>
     <td width="50%" valign="top">
       <img src="curseforge/gallery/07-controllers.png" alt="The same set with Xbox, PlayStation and Nintendo labels">
@@ -87,9 +87,9 @@ controller and play.
     </td>
     <td width="50%" valign="top">
       <img src="curseforge/gallery/08-controls.png" alt="The empty bar with each set labelled">
-      <b>Yours to rearrange.</b> All eight buttons on each layer can be action slots, commands or
-      your own key bindings. Open <code>/gpu</code> and select a layer or a form's Main layout under
-      <i>Button assignments</i>.
+      <b>Yours to rearrange.</b> Every button, the bumpers and stick clicks included, can be an
+      action slot, a job, or your own key binding. <code>/gpu</code> draws your controller with what
+      each button does.
     </td>
   </tr>
 </table>
@@ -118,159 +118,132 @@ own saved settings, which is why FreeControl has to be on for that one login.
 
 ## How it plays
 
+Everything is organized the way the game's own controller bars are: **Profile › Page › Bar › Button**.
+
 | Hold | You get |
 | --- | --- |
-| nothing | D-pad: four action slots. X: Interact. Y: mouse pointer on / off. B: Cancel / game menu. A: Jump. |
-| LT | eight action slots (left set) |
-| RT | eight action slots (right set) |
-| LT + RT | eight action slots (bottom set) |
+| nothing | the **Main bar**. Out of the box: D-pad, four action slots; X Interact, Y mouse pointer on / off, B game menu, A Jump. |
+| LT | the **LT bar**: eight action slots |
+| RT | the **RT bar**: eight action slots |
+| LT + RT | the **RT + LT bar**: eight action slots |
 
 - **Filling slots:** drag spells, items and macros from the spellbook or bags onto a slot. As on
   the regular action bars, dragging one *off* a slot needs Shift while the action bars are locked.
-- **Pages:** the bar has three pages, the Gamepad UI's three, each with its own buttons. The small
-  plate under the LT + RT set shows which one is up, and the arrow at each end of it turns the
-  page, in a fight too. To turn it from the controller, give two buttons the job: on the *Other
-  buttons* page of the settings, or in **Options > Key Bindings** under Gamepad Unlocked. The bumpers
-  are the obvious pair. The middle of the bar is left empty for whatever you keep there.
-  Both parts are optional. Untick *Page selector on the bar* on the settings page and the plate
-  is gone while your buttons still turn the page; untick *Pages* and the bar stays on one page,
-  the one picked under *Page*.
-- **Same slots as the Gamepad UI:** the slots are the ones Blizzard's controller bars use, which
-  are separate from your normal action bars. Anything you already set up in Gamepad UI mode is
-  there when you log in, and your regular bars are left alone (the one exception is under
-  *Stances and forms* below).
+- **Hold or toggle:** out of the box a modifier is pressed once to lock its bar and again to come
+  back to the Main bar. Unticking *Bars can be toggled* (Settings, Bar; or a button with the
+  job *Setting: Bars can be toggled*, which works in a fight too) makes them hold-to-reach instead.
+- **Every button is yours:** each of the 32 buttons of a page is an action slot or has a job: one
+  of the game's commands (Jump, Interact, Target nearest enemy, a stance...), one of Gamepad
+  Unlocked's (the party, grouping up, loot rolls, wheels, the chat keyboard, turning the page),
+  any setting (a press goes to its next value), your own game key binding, or nothing. A button
+  with a job keeps its slot, hidden: make it an action slot again and its spell is back.
+- **Pages:** a profile has as many pages as you want, as far as the controller's slots go (five,
+  or four with room for more stance versions). Each page is 32 buttons of its own, with jobs of
+  its own. The small plate under the RT + LT bar shows the page and its arrows turn it; any button
+  can be given *Next page* or *Previous page*. Pages turn in a fight.
+- **Bars on and off:** any of the four bars can be turned off, page by page. A bar that is off is
+  hidden and its buttons do nothing while it is held.
+- **Stances and forms:** for a Warrior, a Druid or a Rogue, any bar of any page can have a
+  *version* of its own for a stance or form: eight buttons of its own, shown while you are in it,
+  in a fight too. Without one the bar is the same in every stance, so Battle Stance or caster
+  form needs nothing. A version starts as a copy of the bar. Other classes spend nothing on it.
+- **The buttons outside the bars:** the triggers, bumpers, stick clicks, Back and Start, and if
+  your controller has them Share, Guide and the paddles. Any keyboard key, or whatever your
+  controller's own software sends, can be added by pressing it. Each can have any job, including
+  being one of the two bar modifiers: LT and RT are only the modifiers out of the box. Each is
+  either the same everywhere, or has its own job per page, per stance, or both.
+- **Profiles:** a profile is a complete set of everything that does something: pages, bars,
+  versions, jobs, what is in the slots, and how the controller, the mouse and the wheels work.
+  They are handled on the settings window's Profile tab: make one, copy the one in use, rename,
+  delete. Your Primary and your Secondary talents each have a list of profiles, one or as many as
+  you like: switching to them in the game (or logging in) loads the first on their list, and a
+  button with the job *Switch profile* goes to the next on it. Nothing else changes the profile
+  in use. Loading a profile refills the controller's slots, which the game allows only outside a
+  fight: in one, it loads when the fight ends. How the bar looks is the same in every profile.
+- **Same slots as the Gamepad UI:** the slots are the controller's own (181 to 360), separate from
+  your normal action bars, which are never touched. Page 1 uses the same slots as the Gamepad UI's
+  first page.
 - **Interact:** X runs the game's Interact command with "Enable Interact Key" behaviour switched
   on, so it loots the corpse next to you, talks to the NPC in front of you or opens the chest, and
-  attacks your target when there is nothing to interact with. In a fight with a living enemy
-  targeted it only attacks: corpses wait to be looted or skinned until the target is dead.
-- **Mouse mode:** press Y, the button that wears Gamepad Unlocked's mascot (a little black dog that is
-  half chihuahua, half beetle), and the right stick steers the mouse pointer. Click the left stick for
-  the left mouse button (hold it to drag a spell onto the bar) and the right stick for the right
-  one. Press Y again and the pointer goes away; the game also puts it away when you jump. The Y
-  button on the bar is lit while it is out. Gamepad Unlocked binds Y itself, the way it binds
-  Interact: there is nothing to set up in the Key Bindings screen. Both click buttons and the
-  pointer's speed can be changed on the *Mouse mode* page of the settings. To have Y do something
-  else, use *Button assignments* to put it on any button of any layer (choose
-  *Mouse pointer on / off*).
-- **No mouse mode:** untick *Mouse mode* on the settings page (`/gpu mouse off`) and the mouse
-  button is an ordinary action slot instead: drop a spell, an item or a macro on it, a different
-  one on each page if you like. No button of Gamepad Unlocked's brings the pointer out then. The game
-  still brings its own out when a window needs one, and your two click buttons still click.
-- **Playing with a real mouse as well:** the game brings its stick pointer out by itself, when a
-  window opens and to aim a spell at the ground, which gets in the way of a mouse in your other
-  hand. Untick *The game may bring the pointer out* on the *Mouse mode* page
+  attacks your target when there is nothing to interact with. While your auto attack is swinging
+  it stays on the enemy.
+- **Mouse mode:** press Y (the button that wears Gamepad Unlocked's mascot, a little black dog that
+  is half chihuahua, half beetle) and the right stick steers the mouse pointer. Click the left
+  stick for the left mouse button (hold it to drag a spell onto the bar) and the right stick for
+  the right one. Press Y again and the pointer goes away; the game also puts it away when you
+  jump. The job *Mouse pointer on / off* can go on any button. Switch *Mouse mode* off and such a
+  button is an ordinary action slot.
+- **Playing with a real mouse as well:** untick *The game may bring the pointer out*
   (`/gpu gamepointer off`), and *Mouse mode* with it, and nothing on the controller takes the
   pointer.
-- **Procs:** a button glows gold while its spell has procced. Gamepad Unlocked follows the game's own
-  proc signal, the one the regular action bars use. Overpower, Victory Rush, Riposte,
+- **Procs:** a button glows gold while its spell has procced. Overpower, Victory Rush, Riposte,
   Counterattack and Mongoose Bite also glow for the moment they can be used, and Ambush when it
   can be used outside stealth (those go by their English names).
 - **Spell ranks:** learn a new rank and the copy on the bar moves up to it, once you are out of
-  combat. The game does this for its regular action bars but not for the controller's slots
-  outside Gamepad UI mode. A lower rank you put on a slot yourself is left alone.
-- **Stances and forms:** buttons change to different slots when you change stance or form, so
-  each one has its own abilities. For most classes that is one set (the right-trigger set,
-  unless **Options > Gamepad > Stance bar** names another). A Druid cannot use a single caster
-  spell in Cat or Bear form, so for a Druid the right set, the left set and the D-pad all
-  change, and the both-triggers set and the face buttons stay the same in every form: that is
-  where a mount or a trinket goes. The left set and the D-pad show the slots of the game's own
-  action bar for that form, so a bar you already set up there is waiting for you. *Change with stance*
-  on the settings page offers the same to any class.
-  They change on one page only, as the game's own bars do: page 1, unless the Gamepad options
-  put the stance bar on another. The other pages are the same in every stance or form.
-  A stance or form (a Druid's forms, Stealth, a Warrior's stances) that you put on a button that
-  changes shows on that button in every stance that has nothing of its own there, whichever
-  stance you were in when you put it there, so the way back is never lost. Drop something on the
-  button while you are in a stance to give that stance its own.
-- **A button of its own for a stance:** any no-trigger button, bumper or paddle can be given
-  *Stance or form: Bear Form*, *Battle Stance* and so on: click the button on the bar, or use the
-  *Other buttons* page. It runs the game's own command for its stance bar, wears the stance's
-  icon, is lit while you are in it, and is the same button on every page and in every stance.
-  The D-pad with no trigger held makes a good stance switcher for a Druid or a Warrior. A
-  Paladin's auras are on the game's stance bar as well, so they work the same way.
-- **Your other buttons:** the bumpers, stick clicks, Start, Back and paddles are ordinary buttons.
-  Gamepad Unlocked does not use them, and each does whatever it is bound to, like a key on the
-  keyboard. The *Other buttons* page of the settings (`/gpu buttons`) lists them with what each
-  one does and offers the common jobs in a menu: turning the page, targeting (a party member,
-  the nearest enemy), Ping, the map and more. **Options > Key Bindings** does the rest. The
-  stick clicks keep their jobs except while the mouse pointer is out.
-- **A job belongs to its page:** a job you give a button on the bar (click the button, or use
-  *Button assignments* in the settings) is for the page the bar is showing. On the other pages
-  the same button is an ordinary slot, or has a job of its own. That goes for every job: the
-  mouse button, turning the page and returning to the main layer too. A job you want on every
-  page is given on each of them.
-- **Stepping through the party:** four of those jobs pick a party member without a button for
-  each one: *Target next party member*, *previous*, *first* and *last*. They skip the places
-  nobody is in, work in a fight, and can go on the bar's own buttons too, so a trigger layer's
-  D-pad can be the party. Next and previous go on from the member picked last. *Target yourself*
-  is its own job.
-- **Grouping up:** six jobs in place of the macros you would write.
-  *Invite target*, *Ask to join target's group* and *Leave party* each do just that. *Invite
-  target, or ask to join* picks for you: it invites a target who is alone and asks to join one
-  who is in a group already, the way the game's own menu for a player offers one or the other.
-  In a fight it cannot look, so there it tries both and the game refuses the one that does not
-  apply, with a line of red text. *Target's menu* opens the game's own menu for your target
-  (inspect, mark, whisper, trade, ...) where the mouse pointer is, and brings the pointer out
-  so you can pick from it. *Accept group invite or request* presses Accept on the game's
-  dialog when you are invited to a group, or when someone asks to join yours; it answers no
-  other dialog. All six work in a fight.
-- **Rolling for loot:** three jobs, *Loot roll: Need*, *Greed* and *Pass*. A press answers the
-  item the group is rolling for; with several items up, each press answers the next one, and
-  chat says which item it was. For an item that binds when picked up the game asks first:
-  press the same job again to confirm, or another of the three to change your answer. They
-  work in a fight.
-- **Buttons together:** two or three buttons pressed together can have a job of their own, such
-  as LB + D-pad Up for a party member or LB + RB + D-pad Right for the next page. On the
-  *Combinations* page (`/gpu combos`) click *Press one...*, hold the first button, press the
-  second, and pick the job. Out of the box the button to hold is LB; the page lets you choose
-  it, and add a second and a third. A combination can end in any button, Gamepad Unlocked's D-pad
-  and face buttons included, and the button on its own goes on doing what it did.
-- **Changing the no-trigger buttons:** click one on the bar, or use the settings page. Each can be
-  an action slot, a command (Jump, Interact, Cancel, Target nearest enemy or friend, Auto-run,
-  World map, Bags, one of your stances or forms, ...) or left to your own key binding.
+  combat. A lower rank you put on a slot yourself is left alone.
+- **Stepping through the party:** *Target next party member*, *previous*, *first* and *last* skip
+  the places nobody is in and work in a fight. Target party member 1 to 4 go by the order the
+  party frames show.
+- **Grouping up:** *Invite target*, *Ask to join target's group*, *Leave party*, *Invite target,
+  or ask to join*, *Target's menu* and *Accept group invite or request*. All work in a fight.
+- **Rolling for loot:** *Loot roll: Need*, *Greed* and *Pass*. Each press answers the next item
+  up; for an item that binds when picked up, press the same job again to confirm.
 - **Typing in the chat:** give a button the job *Chat keyboard* and it opens the chat with an
-  on-screen keyboard. It also comes up whenever the chat is opened another way (a name clicked
-  to whisper, a link). The **D-pad or the left stick** moves a highlight over the keys, **A**
-  types the key it is on, **X** deletes (hold it to go on deleting), **Y** sends, and **B**
-  empties the message, then closes the chat. Space, Shift and 123 (numbers, accents, symbols)
-  are keys like the rest. Move up from the top row and the highlight is on the words the
-  keyboard suggests, in English, French, German, Spanish or Italian; A takes one, and it
-  learns the words you use. **LB and RB** go through the channels shown under the keys
-  (`/s /y /p /ra /g /1 /w /r`); the channel you wrote on last is the one the keyboard opens on
-  next time, on that character, after logging in again too.
-- **Quick phrases:** the job *Quick phrases* opens a window of ready-made phrases in rows of
-  five (social, status, combat, moving, emotes, your own). The D-pad or the left stick picks
-  one, LB and RB pick the channel, A sends it and closes. X rewrites a phrase or a row's name
-  with the keyboard (Y confirms), Y opens the keyboard with the phrase to add to it, B closes.
-  A phrase that starts with `/` is run as a command (`/wave`, `/roll`). The bubble at the end
-  of the keyboard's suggestions opens the same window. The phrases are shared by all your
-  characters.
-- **While either is open the controller is its own:** the bar lets go of every button,
-  triggers included, and has them back, on its main layer, when the window closes. Neither
-  works in a fight: an open one closes when a fight starts, and the keyboard comes back after
-  if the chat is still being typed in.
+  on-screen keyboard; it also comes up whenever the chat is opened another way. The **D-pad or the
+  left stick** moves a highlight over the keys, **A** types, **X** deletes (hold it to go on
+  deleting), **Y** sends, **B** empties the message and then closes the chat, and **LB and RB**
+  go through the channels. Move up from the top row to the suggested words.
+- **Quick phrases:** the job *Quick phrases* opens a window of ready-made phrases. The D-pad picks
+  one, LB and RB pick the channel, A sends it, X rewrites a phrase, Y opens the keyboard with it,
+  B closes.
+- **Both work in a fight.** Open as a fight starts, or opened in one by their job, their keys lie
+  over the bar's through the bar's own secure code, which is what may change bindings in a fight.
+  There Y (A in the phrases) sends the message the way the game's chat box does, **B closes at
+  once** (the keyboard keeps what you typed for the next time it opens), and a message that is a
+  command (`/wave`) waits for the end of the fight. Out of a fight, while either is open, the bar
+  lets go of its buttons and has them back when the window closes.
 
 <details>
-<summary><b>Three game defaults worth knowing when you set up the rest of your buttons</b></summary>
+<summary><b>Game defaults worth knowing when you set up the rest of your buttons</b></summary>
 
 - **The game's own mouse-click buttons are RT and RB** (`GamePadCursorLeftClick` and
-  `GamePadCursorRightClick`). RT is a hotbar trigger, so while it is active Gamepad Unlocked points
-  those two settings at the stick clicks instead, and puts yours back when you log out. To keep
-  the game's own choice for one of them, pick *Leave to the game* on the settings page.
-- **LB stands in for Ctrl out of the box** (`GamePadEmulateCtrl`). That is what makes LB +
-  D-pad a combination with a job of its own (the *Combinations* page), but a button used that
-  way only fires its own binding on a quick tap, which is why LB can seem to do nothing. Give
-  LB a job on the *Other buttons* page, or bind it to one of Gamepad Unlocked's page arrows, and
-  Gamepad Unlocked makes it an ordinary button while it is active. The game has no button for Alt,
-  and no screen for choosing any of the three: the *Combinations* page does that.
-- **LT stands in for Shift out of the box.** Gamepad Unlocked switches that off for the buttons it
-  uses while it is active, because a trigger used that way would not register as held.
+  `GamePadCursorRightClick`). While Gamepad Unlocked is active it points those at the stick clicks
+  instead, and puts yours back when you log out. To keep the game's own choice for one of them,
+  pick *Leave to the game* in the settings.
+- **The game can make a button stand in for Shift, Ctrl or Alt** (`GamePadEmulateShift` and the
+  others: LT and LB out of the box). A button used that way only fires its own binding on a quick
+  tap, so Gamepad Unlocked switches that off for every button it binds while it is active, and
+  puts it back afterwards.
 
 </details>
 
 ## Settings
 
-`/gpu` opens the page (also under **Options > AddOns > Gamepad Unlocked**).
+`/gpu` (or the minimap button, or a button with the job *Gamepad Unlocked settings*) opens the
+settings window, worked with the controller: LB and RB go through its tabs, the D-pad moves, A
+changes or opens, B goes back, and the bar along the bottom says what each button does there.
+
+**The four bars' tabs** (Main, LT, RT, RT + LT) draw your controller with what each button does
+on that bar, and the buttons outside the bars in their places. A small diamond on each says what
+kind it is: an action slot (gold), a job (blue), your game key binding (green), or nothing. The
+D-pad goes from button to button. On a bar's button, A picks its job and X makes it an action slot
+again. On a button outside the bars, A picks its job, X switches *per page* and Y *per stance*. The
+line at the top is what you are editing, and A on each part opens a short list:
+
+- **Profile:** load another, make a new one (empty or a copy), rename, delete, tie it to a talent
+  group.
+- **Page:** go to another page, add one (empty or a copy), remove it, and turn its bars on or off.
+- **Stance** (Warrior, Druid, Rogue): look at a stance, and add or remove this bar's version for it.
+- **Buttons shown:** which buttons your controller has (the paddles are hidden out of the box), and
+  *Add a button by pressing it*. A button that is not shown is not used at all.
+
+The other tabs are lists. **Settings** has five parts: *General* (on or off, the minimap button,
+ranks, controller input, Interact, targeting, the quest windows), *Bar* (whether bars can be toggled,
+position, size, labels and symbols, cooldown numbers, the proc glow, the page selector, the Interact
+hint, party and form buttons), *Controller buttons* (which button of the controller is each of the
+bars' eight), *Mouse* and *Help* (the status report, a cooldown trace, the tips again). Then
+**Wheels** (as many as you add, each with 1 to 12 slots that share the circle equally) and **Chat**
+(the keyboard, its size and the words it learned, and the quick phrases).
 
 | Command | |
 | --- | --- |
@@ -278,43 +251,27 @@ own saved settings, which is why FreeControl has to be on for that one login.
 | `/gpu unlock`, `/gpu lock` | Show or hide the handle for dragging the bar. |
 | `/gpu scale 1.2` | Size of the bar (0.5 to 2). |
 | `/gpu reset` | Put the bar back where it started. |
-| `/gpu page 2` | Show another of the three pages. The arrows under the LT + RT set do the same. |
-| `/gpu pages off` | Keep the bar on one page, the one `/gpu page` picks; nothing turns it (`on` to bring the pages back). |
-| `/gpu pager off` | Take the page selector off the bar. A button you gave a page arrow still turns the page (`on` to show it again). |
-| `/gpu buttons` | Open the Other buttons page: jobs for the bumpers, stick clicks, Start, Back and paddles. |
-| `/gpu combos` | Open the Combinations page: jobs for buttons pressed together. |
-| `/gpu hold alt PADRSHOULDER` | The button to hold as Ctrl (`ctrl`), Alt (`alt`) or Shift (`shift`) for combinations. `none` for no button. |
-| `/gpu slots bars` | Use the regular Left / Bottom Left / Bottom Right / Right action bar slots instead (`gamepad` to go back). |
-| `/gpu numbers off` | Hide the countdown numbers on slots that are on cooldown (`on` to show them again). |
-| `/gpu glow off` | Stop buttons glowing when a spell procs (`on` to bring it back). |
-| `/gpu ranks` | Move every spell on the bar up to its newest rank now. `/gpu ranks off` stops Gamepad Unlocked doing it by itself when you learn one (`on` to bring it back). |
-| `/gpu stance all` | What changes with your stance or form: `auto`, `none`, `lt`, `rt`, `both`, `ltrt` (both trigger sets) or `all` (both and the D-pad). |
-| `/gpu stance custom main lt` | Your own pick of the layouts that change, on the stance page only: any of `main`, `lt`, `rt` and `both`, with two trigger sets at most. The same ticks are in the *Change with stance* menu on the settings page. |
-| `/gpu mouse` | Bring the mouse pointer out or put it away, like the Y button. |
-| `/gpu mouse off` | Switch mouse mode off: its button becomes an action slot (`on` to switch it back on). |
-| `/gpu gamepointer off` | Stop the game bringing its mouse pointer out by itself, for playing with a real mouse (`on` to allow it again). |
-| `/gpu front on` | Have the game pick only enemies in front of you, as Gamepad UI mode does (`off` for the game's own setting). |
-| `/gpu click left PADLSHOULDER` | Use another button as the left (`left`) or right (`right`) mouse click while the pointer is out. `game` leaves that click to the game's own setting. |
+| `/gpu page 2` | Show another page. |
+| `/gpu bar lt off` | Turn a bar (`main`, `lt`, `rt`, `both`) of the page shown off (`on` to bring it back). |
+| `/gpu toggle off` | Hold a modifier to reach its bar instead of pressing it once (`on` to toggle again). |
+| `/gpu pager off` | Take the page selector off the bar (`on` to show it again). |
+| `/gpu numbers off` | Hide the countdown numbers on slots that are on cooldown. |
+| `/gpu glow off` | Stop buttons glowing when a spell procs. |
+| `/gpu ranks` | Move every spell on the bar up to its newest rank now. `/gpu ranks off` stops it happening by itself. |
+| `/gpu key 5 PADLSHOULDER` | Use another button or key for one of the eight buttons of the bars (1-4 D-pad left/up/right/down, 5-8 face left/top/right/bottom), for Steam Input layouts that send keys. |
+| `/gpu mouse` | Bring the mouse pointer out or put it away. `/gpu mouse off` switches mouse mode off. |
+| `/gpu gamepointer off` | Stop the game bringing its mouse pointer out by itself. |
+| `/gpu front on` | Have the game pick only enemies in front of you, as Gamepad UI mode does. |
+| `/gpu click left PADLSHOULDER` | Use another button as the left or right click while the pointer is out (`game`: the game's own setting). |
 | `/gpu pointer 150` | How fast the stick moves the mouse pointer, in percent (50 to 300). |
-| `/gpu scroll off` | Keep the triggers as triggers while the mouse pointer is out. On (the default), LT is the mouse wheel up and RT the wheel down while it is out, to zoom the map or the camera and go through lists. |
-| `/gpu key lt PADLSHOULDER` | Use another button as a trigger (`lt`, `rt`) or for a slot (`1`-`8`). Keyboard keys work too, for Steam Input layouts that send keys. |
-| `/gpu chat` | Open the Chat page: the chat keyboard and the quick phrases. |
-| `/gpu keyboard` | Open the chat with the keyboard, or close it. `off` switches the keyboard off (`on` to bring it back). |
-| `/gpu keyboard unlock` | Show the keyboard with a grip to drag it by (`lock` to keep it there, `reset` to put it back beside the chat, `scale 1.2` for its size, 0.4 to 2). |
-| `/gpu keyboard forget` | Empty the words the keyboard learned from you. |
+| `/gpu scroll off` | Keep the bar modifiers as they are while the mouse pointer is out. On (the default), they are the mouse wheel then. |
+| `/gpu keyboard` | Open the chat with the keyboard, or close it. `off` switches the keyboard off. |
+| `/gpu keyboard unlock` | Show the keyboard with a grip to drag it by (`lock`, `reset`, `scale 1.2`, `forget`). |
 | `/gpu phrases` | Open the quick phrases window, or close it. |
-| `/gpu status` | What Gamepad Unlocked sees: controller, slots, keys, anything that would get in the way, and any error it ran into. Include this in bug reports. |
-| `/gpu trace` | Records what the game reports about the next abilities you use, for twenty seconds. Type it again to see the result in a box you can copy from. For reports about cooldowns. |
+| `/gpu wheel 1` | Set wheel 1 up on screen (any wheel the profile has). `/gpu wheel stick left`, `/gpu wheel fire press`. |
+| `/gpu status` | What Gamepad Unlocked sees: controller, profile, slots, keys, anything in the way, and any error. Include this in bug reports. |
+| `/gpu trace` | Record what the game reports about the next abilities you use, for reports about cooldowns. |
 
-Other settings on the page: how much the held set grows, how far the others fade, button labels
-(Xbox, PlayStation, Nintendo, or matched to your controller), cooldown numbers, whether the bar
-has pages and shows its page selector, what changes with your stance or form (*Change with stance*:
-automatic unless you choose otherwise, and its tooltip says what that comes to on your
-character), *Gamepad UI enemy targeting*, and the switch for mouse mode. Four more pages sit
-under Gamepad Unlocked: **Mouse mode**, with the two click buttons, the pointer speed and whether the
-game may bring the pointer out by itself; **Other buttons**; **Combinations**; and **Chat**, with
-the chat keyboard (on or off, whether it opens with the chat, key layout, the language of its
-words, whether it learns yours and comes back to the last channel) and the quick phrases.
 
 ## What it changes, and puts back
 
@@ -324,7 +281,7 @@ when you switch it off:
 | Variable | Why |
 | --- | --- |
 | `GamePadEnable = 1` | Lets the game read the controller. This is controller *input*, not Gamepad UI mode. Forever ships with it on, so this usually changes nothing. |
-| `GamePadEmulateShift` / `Ctrl` / `Alt` | Set to `none` where one of them names a button Gamepad Unlocked uses (by default: LT as Shift), a button you gave a job on the Other buttons page, or one you bound to a page arrow (by default LB is Ctrl). Set to the button you chose, for those you chose on the Combinations page. |
+| `GamePadEmulateShift` / `Ctrl` / `Alt` | Set to `none` where one of them names a button Gamepad Unlocked binds (by default LT is Shift and LB Ctrl). |
 | `GamePadCursorLeftClick`, `GamePadCursorRightClick` | The two buttons that click while the mouse pointer is out: the stick clicks unless you choose others. Set with mouse mode switched off as well, for the pointer the game brings out by itself. |
 | `GamePadCursorCentering = 0` | With it on, the game pins the mouse pointer to the middle of the screen. It is off unless something turned it on. |
 | `GamePadCursorAutoEnable = 0`, `GamePadCursorForTargeting = 0` | Only when you untick *The game may bring the pointer out*: the game then leaves its stick pointer away when a window opens and when a spell is aimed at the ground. |
@@ -333,11 +290,9 @@ when you switch it off:
 | `SoftTargetInteractArc = 1`, `SoftTargetInteractRange = 20`, `SoftTargetIconGameObject = 1` | The reach Gamepad UI mode uses for Interact. |
 | `SoftTargetEnemyArc = 1` | Only when you tick *Gamepad UI enemy targeting*: the enemy the game picks for you has to be in front of you. |
 
-The first and the Interact ones have checkboxes on the settings page. Gamepad Unlocked binds the D-pad,
-face buttons and triggers with *override* bindings, which sit on top of your saved key bindings
-without changing them. A job you pick on the Other buttons page is different: it is one of your
-own key bindings, saved by the game as if you had made it in the Key Bindings screen, and it stays
-when Gamepad Unlocked is switched off.
+The first and the Interact ones have checkboxes in the settings. Gamepad Unlocked binds every
+button it uses with *override* bindings, which sit on top of your saved key bindings without
+changing them: switched off, your own bindings are back as they were.
 
 ## How it compares
 
@@ -357,31 +312,20 @@ when Gamepad Unlocked is switched off.
 - Spell flyouts (a slot holding a group of spells) open below the button and need the mouse
   pointer to pick from. Put the individual spells on the bar instead.
 - Mouse mode clicks windows through the game's own controller mouse, which needs a plain button:
-  a trigger combination cannot be a click button.
-- A combination is found by the game before the button it ends in, which is how the game is
-  known to treat Shift + a key on the keyboard. With a controller's held buttons that is
-  unproven here: if a combination does nothing, `/gpu status` lists what is held and what is
-  bound.
-- A button held as Alt is also the game's self-cast key while you cast, unless you changed that
-  under **Options > Combat**.
-- Gamepad UI mode's own way of picking party members (hold a bumper and steer) and its habit of
-  making the enemy you face your target when you attack belong to that mode. Gamepad Unlocked offers
-  party members as jobs for buttons and combinations, and the same narrowing of the game's pick
-  to the enemies in front of you.
-- The game's controller slots have no place for the four face buttons with no trigger held. A
-  face button you make an action slot (which is what the mouse button becomes with mouse mode
-  off) keeps its action in a slot of its own for each page, on the second page of the game's
-  main action bar (slots 13 to 24). No other button of Gamepad Unlocked's shows those, but the
-  game's main bar does if you turn it to its second page.
-- A second changing set and the D-pad keep their stance actions in the slots of the game's own
-  action bar for that stance, so what you drop on them in a form also shows on that bar. The
-  rest of your regular action bars is never touched.
-- With `/gpu slots bars` there is one page, and Automatic changes nothing with your stance: pick
-  a set under *Change with stance* yourself. One set and the D-pad can change there, not two sets.
-- Which bar each form of each class brings up is the game's own data. Gamepad Unlocked follows what
-  the game reports; `/gpu status`, typed while in a form, shows it.
+  a bar modifier cannot be a click button.
+- Loading a profile, and adding or removing a page or a stance version, fill and move the
+  controller's slots, which the game allows outside a fight only. Turning pages, changing bars and
+  changing stance work in a fight.
+- The slots hold 22 blocks of eight: a page takes four, a stance version one. Five pages leave room
+  for two versions, four pages for six.
+- In a fight, the chat keyboard and the quick phrases send a message the way the game's chat box
+  does, but run no command: a message that starts with `/` waits for the end of the fight.
+- A button the game has no name for (some controllers' extra buttons) has to be turned into a
+  keyboard key by the controller's own software first; then it can be added by pressing it.
+- Gamepad UI mode's own way of picking party members (hold a bumper and steer) belongs to that
+  mode. Gamepad Unlocked offers party members as jobs instead.
+- Which form brings up which stance is the game's own data; `/gpu status` shows what it reports.
 - No vehicle or possess bar yet: use the game's own bar for those.
-- Triggers are hold-to-select; there is no tap-to-toggle.
 - Hold-to-cast ("press and hold casting") is a client feature reserved for Blizzard's own bars.
 
 Found something else? [Open an issue](https://github.com/apoguita/GamepadUnlocked/issues) and paste
@@ -391,9 +335,9 @@ what `/gpu status` prints.
 
 The addon is the [GamepadUnlocked/](GamepadUnlocked/) folder; everything else in the repository is
 tooling. `Layout.lua` holds the fixed facts (sets, geometry, which action slot each button shows),
-`Buttons.lua` the buttons, `Bars.lua` the frames around them, and `Bindings.lua` the secure header
-that rebinds the eight slot keys when a trigger is pressed, which is what lets the sets switch in
-combat. Each file's header comment explains its part.
+`Buttons.lua` the buttons, `Bars.lua` the frames around them, `Profiles.lua` the profiles and
+what fills the slots, and `Bindings.lua` the secure header that rebinds the keys when a modifier is
+pressed, the page turns or the stance changes, which is what lets all of that happen in combat. Each file's header comment explains its part.
 
 What keeps the bar feeling immediate:
 
@@ -441,39 +385,22 @@ The proc glow ([Buttons.lua](GamepadUnlocked/Buttons.lua)) asks what Blizzard's 
 `C_SpellActivationOverlay.IsSpellOverlayed`, on the same two events. The short list of abilities
 that only come free for a moment is in `Layout.REACTIVE`.
 
-Pages and stances ([Bindings.lua](GamepadUnlocked/Bindings.lua), [Layout.lua](GamepadUnlocked/Layout.lua)):
-which slot each button shows is decided by the same secure header that rebinds the keys, because
-both can change in a fight. `Buttons:Assign` hands it every button's slot on every page and where
-each stance keeps its slots; a restricted snippet then sets the buttons' `action` attribute, and
-the pictures follow the attribute. Three things run that snippet: a click on a page arrow (a
-secure button, so a key bound to it works in combat), a state driver that reports which stance
-bar is up (one `[bonusbar:N]` clause per stance), and a settings change. The snippet asks the game
-nothing: what it needs to know about a slot's contents (whether a button is to show a stance kept
-from another of its slots) is worked out by ordinary code outside combat and handed over as
-attributes. A button given a stance for good is not a slot at all: it is bound to the game's own
-stance bar command (`SHAPESHIFTBUTTON1` to `10`), like any other command button.
+Profiles, pages, bars and stances ([Core.lua](GamepadUnlocked/Core.lua), [Layout.lua](GamepadUnlocked/Layout.lua),
+[Profiles.lua](GamepadUnlocked/Profiles.lua), [Bindings.lua](GamepadUnlocked/Bindings.lua)): in a fight an
+addon cannot put anything in an action slot, only point its buttons at other slots through its
+secure header. So every page and every stance version has slots of its own, all at once, in the
+controller's 22 blocks of eight (181 to 360): pages from the first slot up, 32 each; versions from
+the last block down, eight each, kept together by moving the last into the place of one removed.
+`Buttons:Assign` hands the header every button's slot on every page and in every version, and every
+job as a binding; a restricted snippet then sets the buttons' `action` attribute and binds the keys.
+Three things run it: turning the page (a secure button, so a key bound to it works in combat), a
+state driver that reports the form (`[form:N]`), and a settings change. A profile is loaded by
+writing down what every slot holds and filling them from the other profile's record, through the
+cursor (`PickupSpell`, `PlaceAction`), outside combat.
 
-A changing button needs somewhere to keep its action for each stance, and the game has two such
-places: the controller stance bars (eight slots per stance, the ones the Gamepad UI shows) and
-the twelve slots its regular action bar turns to in that stance (73 to 132). The first changing
-set uses the former; a second set and the D-pad use the latter. `/gpu status` compares both with
-what the game reports for the stance you are in, and says which stance bar the header is
-following.
-
-The Other buttons page ([Options.lua](GamepadUnlocked/Options.lua)) sets the player's own key bindings
-with `SetBinding` and `SaveBindings`, as the Key Bindings screen does. A button the game uses as a
-stand-in for Shift, Ctrl or Alt (LB is Ctrl out of the box) is made a plain button by
-[CVars.lua](GamepadUnlocked/CVars.lua) once it has a job, and only then.
-
-Combinations rest on the same stand-ins. A button pressed while one is held is a key with a
-modifier to the game, and has a binding of its own, `CTRL-PADDRIGHT`. Gamepad Unlocked binds its
-D-pad and face buttons with override bindings on the plain key only, and the game looks for a
-binding on the combination first (it is why Shift + 2 turns the action bar page under bar addons
-that override 2), so a combination can end in one of Gamepad Unlocked's own buttons. The page that
-listens for one builds the name from `IsAltKeyDown`, `IsControlKeyDown` and `IsShiftKeyDown`,
-as the game's Key Bindings screen does. Which buttons are held is the three `GamePadEmulate`
-console variables; the game has no screen for them, so the Combinations page sets them, through
-the same keep-and-put-back as every other variable here.
+The buttons outside the bars are bound by the same snippet, with a job per page and per stance
+where the player wants one. So is the chat keyboard in a fight: its keys are handed to the header
+beforehand, and a secure button sets which window's keys lie over the bar's.
 
 Targeting: Gamepad UI mode sets some twenty console variables for it
 (`Blizzard_Gamepad/Core.lua`). Against a fresh client's values they change little for enemies:
@@ -504,7 +431,7 @@ of the game's interface art into a git-ignored folder the first time they are ne
 There are two test suites, and neither needs the game. The addon has also been played in the
 Forever 1.60.1 client.
 
-**Mock client** (fast, 283 scenarios, runs on every push):
+**Mock client** (fast, about 190 scenarios, runs on every push):
 
     pip install lupa
     python3 tools/tests/run.py       # add --globals to list every client API the addon touches
@@ -516,14 +443,10 @@ report being held, key presses travel through override bindings (and, where ther
 player's own bindings) to button clicks, in combat cooldown numbers come back sealed and are
 refused by cooldown frames, using the controller puts the client in camera mode where the pointer
 stays hidden until that is ended, while the stick pointer is out its two click buttons become
-mouse clicks, a button that stands in for Ctrl, Alt or Shift is that key while it is held (so a
-button pressed with it is looked up as a combination first, and as itself only when the
-combination has no binding), and a font string that was given no text answers nil when asked for
+mouse clicks, a button that stands in for Ctrl, Alt or Shift is that key while it is held, and a font string that was given no text answers nil when asked for
 it (version 1.5.0 took that answer for a tooltip's title, which the game refuses, as the model's
-tooltip now does). State drivers are a port of Blizzard's own. Each class has its stances or forms by
-the classic rules, and one scenario walks every class through every stance setting, page and form,
-in and out of combat, checking that each button shows and casts the slot the rules give it. It is
-a model, so a pass shows the addon is consistent with that model, not that the game agrees.
+tooltip now does). State drivers are a port of Blizzard's own, and each class has its stances or
+forms by the classic rules. It is a model, so a pass shows the addon is consistent with that model, not that the game agrees.
 
 **Simulator** (Blizzard's real interface code, 50 tests, about fifteen seconds):
 

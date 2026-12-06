@@ -360,6 +360,10 @@ function K.Detail(parent, width)
     d.box:SetPoints(d)
     d.box:SetColors(C.black, 0.72, C.line1, 1)
     local inner = width - 28
+    -- An optional line above the title, with an icon before it: what the title belongs to
+    d.icon = K.RoundIcon(d, 32, "ARTWORK")
+    d.kicker = K.ChatText(d, 13, C.grey)
+    d.kicker:SetWidth(inner - 42)
     d.title = K.Text(d, 19, C.title)
     d.title:SetWidth(inner)
     d.title:SetWordWrap(true)
@@ -376,7 +380,7 @@ function K.Detail(parent, width)
     d.extra:SetWidth(inner)
     d.extra:SetWordWrap(true)
     d.extra:SetSpacing(6)
-    -- content = { title, tag, tagColor, body, extra }
+    -- content = { kicker, icon, title, tag, tagColor, body, extra }
     function d:Set(content)
         content = content or {}
         local last
@@ -388,6 +392,21 @@ function K.Detail(parent, width)
                 region:SetPoint("TOPLEFT", self, "TOPLEFT", 14, -14)
             end
             last = region
+        end
+        self.icon:SetShown(content.icon ~= nil)
+        self.kicker:SetShown(content.kicker ~= nil)
+        if content.icon then
+            self.icon:SetTexture(content.icon)
+            place(self.icon)
+        end
+        if content.kicker then
+            self.kicker:SetText(content.kicker)
+            self.kicker:ClearAllPoints()
+            if content.icon then
+                self.kicker:SetPoint("LEFT", self.icon, "RIGHT", 10, 0)
+            else
+                place(self.kicker)
+            end
         end
         self.title:SetText(content.title or "")
         place(self.title)
@@ -551,7 +570,10 @@ function K.Picker(parent, width, host)
         local list = self.def.lists[self.list]
         self.entries = list and list.entries() or {}
         self.offset, self.index = 0, nil
+        -- A list can name its own current entry (false: none, the first is pointed at)
         local current = self.def.current
+        if list and list.current ~= nil then current = list.current end
+        if type(current) == "function" then current = current() end
         for i, e in ipairs(self.entries) do
             if not e.header and (not self.index or e.action == current) then
                 self.index = i

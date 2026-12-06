@@ -17,9 +17,9 @@ local KC = K.C
 --
 -- Ported from Easy Controller - Forever by moust4ki (MIT; Chat/LICENSE-EasyController.txt): its
 -- ConfigWindow.lua, the window of its configuration panel and its pages made of sections, and the
--- parts of its ConfigKit.lua in Chat/Kit.lua. What is Gamepad Unlocked's own: the tabs and their
--- settings (ConsolePages.lua), which are the same settings as the pages in the game's Options
--- window, and the way it takes the controller: like the quick phrases window (Chat/Phrases.lua),
+-- parts of its ConfigKit.lua in Chat/Kit.lua. What is Gamepad Unlocked's own: the tabs, the drawn
+-- controller of the bars' tabs (ConsolePad.lua), the settings of the others (ConsolePages.lua),
+-- and the way it takes the controller: like the quick phrases window (Chat/Phrases.lua),
 -- hidden buttons bound with priority, out of combat only, with the bar letting go of its own
 -- buttons for that long (Bindings:Suspend) and taking them back when it closes. A fight closes it.
 local C = {}
@@ -45,6 +45,23 @@ end
 function C:AddTab(def)
 	self.TABS[#self.TABS + 1] = def
 	self.pages[def.key] = C.NewRailPage(def)
+end
+
+-- A tab of another kind (ConsolePad.lua: the drawn controller): def = { key, label }, and a page
+-- with Build(parent), Show, Hide, Render, Press(name) -> handled, Help, Crumb
+function C:AddPage(def, page)
+	self.TABS[#self.TABS + 1] = def
+	self.pages[def.key] = page
+end
+
+-- Opens the window on a button of a bar (a click on it on the bar)
+function C:OpenButton(set, index)
+	local key = "mappings"
+	local page = self.pages[key]
+	if not page then return self:Open() end
+	if page.Select then page:Select(set or 0) end
+	if page.FocusButton then page:FocusButton(index) end
+	if self:IsOpen() then self:SetTab(key) else self:Open(key) end
 end
 
 ---------------------------------------------------------------------------
@@ -1255,10 +1272,9 @@ function C:FinishAsk(text)
 end
 
 ---------------------------------------------------------------------------
--- A button pressed to be given a job (Other buttons, Combinations): the window lets go of the
--- pad, a veil asks for the press, and the next button or key is handed to onKey with the
--- modifiers held with it, as the game names a combination (CTRL-PADDRIGHT). B or Escape on its
--- own cancels, and so does waiting ten seconds.
+-- A button pressed to be added to the drawn controller: the window lets go of the pad, a veil
+-- asks for the press, and the next button or key is handed to onKey. B or Escape cancels, and so
+-- does waiting ten seconds.
 ---------------------------------------------------------------------------
 local IGNORED_KEYS = { LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true, LALT = true, RALT = true, LMETA = true, RMETA = true, UNKNOWN = true }
 
@@ -1278,15 +1294,13 @@ function C:BuildCapture()
 	veil:Hide()
 	local function Caught(_, key)
 		if IGNORED_KEYS[key] or ns.CVars:IsStandInNow(key) then return end
-		local modifiers = { ALT = IsAltKeyDown(), CTRL = IsControlKeyDown(), SHIFT = IsShiftKeyDown() }
-		local alone = not (modifiers.ALT or modifiers.CTRL or modifiers.SHIFT)
-		if key == "ESCAPE" or (key == "PAD2" and alone) then
+		if key == "ESCAPE" or key == "PAD2" then
 			C:StopCapture()
 			return
 		end
 		local onKey = C.capture
 		C:StopCapture(key)
-		if onKey then ns.Try(onKey, ns.Layout.JoinChord(modifiers, key)) end
+		if onKey then ns.Try(onKey, key) end
 	end
 	veil:SetScript("OnKeyDown", Caught)
 	if veil.EnableGamePadButton then veil:SetScript("OnGamePadButtonDown", Caught) end

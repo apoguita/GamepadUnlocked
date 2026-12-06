@@ -96,11 +96,11 @@ local function AskForPointer()
 end
 
 -- The button Gamepad Unlocked makes the left (side 1) or right (side 2) mouse button, or nil when that
--- side is left to the game. A trigger is never a click button: a held trigger has to stay one.
+-- side is left to the game. A bar modifier is never a click button: a held modifier has to stay one.
 function Mouse:GetManagedKey(side)
 	local db = ns.db
 	local key = db[SETTINGS[side]]
-	if key == "game" or key == db.modKeys[1] or key == db.modKeys[2] then
+	if key == "game" or Layout.GetModifierKeys()[key] then
 		return nil
 	end
 	return key
@@ -128,25 +128,25 @@ function Mouse:DescribeClicks()
 	return "no button is set to click"
 end
 
--- Prefer the pointer button on the active layer when more than one is configured.
+-- The button that is the mouse button, for the hint: on the bar that is held if it has one there,
+-- on the page shown; then any bar's; then a button outside the grid. Its name and its key.
 function Mouse:GetBarButtonName()
 	local active = ns.Bindings:GetActiveSet()
-	local spell = Layout.GetActiveMainFormSpell()
+	local spell = Layout.GetActiveFormSpell()
 	local fallback, fallbackKey
-	if spell and active == Layout.SET_NONE then
+	for _, set in ipairs(Layout.SETS) do
 		for index = 1, 8 do
-			if Layout.IsCursorRole(Layout.GetRole(active, index, spell)) then
-				return Layout.GetButtonName(active, index), ns.db.keys[index]
+			if Layout.IsBarOn(set) and Layout.IsCursorRole(Layout.GetRole(set, index, nil, spell)) then
+				local name, key = Layout.GetButtonName(set, index), ns.db.keys[index]
+				if set == active then return name, key end
+				if not fallback then fallback, fallbackKey = name, key end
 			end
 		end
 	end
-	for _, set in ipairs(Layout.SETS) do
-		for index = 1, 8 do
-			if Layout.IsCursorRole(Layout.GetRole(set, index)) then
-				local name = Layout.GetButtonName(set, index)
-				local key = ns.db.keys[index]
-				if set == active and not (set == Layout.SET_NONE and spell) then return name, key end
-				if not fallback then fallback, fallbackKey = name, key end
+	if not fallback then
+		for _, key in ipairs(Layout.GetExtraKeys()) do
+			if Layout.IsCursorRole(Layout.GetExtraRole(key)) then
+				return Layout.GetKeyName(key), key
 			end
 		end
 	end

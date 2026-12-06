@@ -1,6 +1,22 @@
 # Changelog
 
-## Unreleased
+## 2.0.0
+
+The bar is organized again from the top, the way the game's own controller bars are: **Profile › Page › Bar › Button**. 2.0.0 starts fresh: it is set up again once. The 1.x settings stay in the save file untouched, so going back to 1.x finds them as they were. What is in the controller's slots is the game's and stays where it is.
+
+- New: **profiles**. A profile is everything that does something: pages, bars, stance versions, every button's job, what is in the slots, and how the controller, the mouse and the wheels work. They are handled on the settings window's first tab, Profile: make one, copy the one in use, rename, delete. Your Primary and your Secondary talents each have a list of profiles: switching to them in the game, or logging in, loads the first on their list, and a button with the job *Switch profile* goes to the next on it. Nothing else changes the profile in use. Loading one refills the controller's slots, outside a fight (in one, it loads when the fight ends). How the bar looks is shared by all of them. This replaces the per-talent-group layouts of 1.x.
+- New: **as many pages as the slots allow**, each with 32 buttons and jobs of its own: five, or fewer with more stance versions. Add one empty or as a copy, remove one. Pages turn in a fight.
+- New: **four bars, named by what reaches them**: Main (no modifier), LT, RT and RT + LT. Any bar can be turned off, page by page.
+- Changed: **stances and forms** are now a *version* of a bar: eight buttons of its own for that stance, on that page, added only where you want one. Without one the bar is the same in every stance. Warrior, Druid and Rogue only. The stance choices of 1.x (Automatic, which sets change, the regular action bar slots) are gone.
+- Changed: **every button is a slot or has a job**, on every bar: a game command, one of Gamepad Unlocked's, any setting (each press goes to its next value), your own key binding, or nothing. A button given a job keeps its slot hidden for when it is a slot again.
+- Changed: **the buttons outside the bars** (triggers, bumpers, stick clicks, Back, Start, Share, Guide, the paddles, and any key you add by pressing it) have jobs per profile, the same everywhere or per page, per stance, or both. Any of them can be one of the two bar modifiers. The Other buttons and Combinations pages, and the buttons held as Shift, Ctrl or Alt, are gone.
+- New: **toggle or hold**. Out of the box a modifier is pressed once to lock its bar and again to come back. *Toggle bars* makes them hold-to-reach.
+- Changed: the settings window draws **your controller**, a picture of a pad with each button's job on it, one tab per bar; the line at the top picks the profile, the page, the stance and which buttons are shown. The bar's look and the rest are the Look and Controller tabs. The game's Options pages are gone.
+- New: **the chat keyboard and the quick phrases work in a fight.** Open as a fight starts, or opened in one, their keys lie over the bar's; Y (A in the phrases) sends, B closes at once and keeps what you typed. A command waits for the end of the fight.
+- Changed: commands. `/gpu page N`, `/gpu bar lt off`, `/gpu toggle on|off`. Gone: `/gpu buttons`, `/gpu combos`, `/gpu hold`, `/gpu slots`, `/gpu stance`, `/gpu specs`, `/gpu pages`, `/gpu options`.
+- Changed: a client without the controller's slots is told so once, and the bar stays idle there.
+
+## 1.x (unreleased changes before 2.0.0)
 
 - Changed: the addon is now **Gamepad Unlocked**, a fork of [FreeControl](https://github.com/skytruax/FreeControl) by Sky Truax that has grown its own way. Its folder is `GamepadUnlocked`, its chat command `/gpu` (or `/gamepadunlocked`), and its key bindings sit under "Gamepad Unlocked" in Key Bindings. Coming from FreeControl: leave FreeControl turned on for one login with Gamepad Unlocked, and your settings, button jobs, wheels and phrases come across with it; FreeControl is then turned off for that character, and `/reload` finishes the move. Key bindings to FreeControl's commands are moved to Gamepad Unlocked's on the first login either way.
 

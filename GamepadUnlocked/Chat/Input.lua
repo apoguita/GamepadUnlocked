@@ -89,6 +89,9 @@ function CK:ButtonAction(button)
 end
 
 function CK:OnPadButton(button)
+    -- In a fight the keys stay the keyboard's until B gives them back, even
+    -- if the chat closed some other way meanwhile: then they do nothing
+    if not self:IsOpen() then return end
     if self.db.settings.debug then
         self:Print("button %s", tostring(button))
     end
@@ -177,8 +180,7 @@ end
 -- to "click" a hidden button. Pad buttons keep working while the chat edit
 -- box has the focus, and Y clicks a secure macro button that sends the text
 -- with "/s ...", "/p ..." etc.: the game itself sends the message.
--- In combat bindings and attributes are locked: the keyboard is closed as a
--- fight starts.
+-- In combat bindings and attributes are locked: see "In a fight" below.
 ---------------------------------------------------------------------------
 local function bindingButtonName(key)
     return "GamepadUnlockedChatPad" .. key
@@ -195,6 +197,8 @@ local function bind(f, key, button)
 end
 
 local SEND_KEY = "PAD4"
+-- Y in a fight (CK:SendNow)
+local FIGHT_SEND = "GamepadUnlockedChatSendNow"
 local SEND_BUTTON = "GamepadUnlockedChatSend"
 -- Y in a prompt (a phrase being written): confirms, nothing is sent
 local PROMPT_BUTTON = "GamepadUnlockedChatPrompt"
@@ -215,6 +219,11 @@ function CK:CreateButtons()
             end
         end)
     end
+
+    local now = CK.NewFrame("Button", FIGHT_SEND)
+    now:SetSize(1, 1)
+    now:RegisterForClicks("AnyDown")
+    now:SetScript("OnClick", function() ns.Try(CK.SendNow, CK) end)
 
     local ok = CK.NewFrame("Button", PROMPT_BUTTON)
     ok:SetSize(1, 1)
@@ -369,6 +378,7 @@ end
 -- asks here.
 function CK:HoldsKey(button)
     if self.bindingsActive and self.keyboardBinds and self.keyboardBinds[button] then return true end
+    if ns.Bindings and ns.Bindings:OverlayHoldsKey(button) then return true end
     return CK.Phrases ~= nil and CK.Phrases:HoldsKey(button)
 end
 
@@ -408,7 +418,100 @@ function CK:TakeSticks()
     if ns.Mouse and ns.Mouse:IsOut() then ns.Mouse:PutAway(false) end
 end
 
+---------------------------------------------------------------------------
+-- In a fight
+--
+-- The keyboard's own key bindings cannot be made or taken back in a fight.
+-- Open as a fight starts, it hands its keys to the bar's secure header in
+-- the last moment that is allowed (Bindings:SetOverlay), and the header binds
+-- them over the bar's until B, a secure button, gives them back. The button
+-- with the Chat keyboard job is a secure one too, so the keyboard can also
+-- be opened in a fight. There Y sends with an ordinary button
+-- (CK:SendNow): the game sends a message an addon hands it on a key press,
+-- but runs no macro the addon writes in a fight. B closes at once, and the
+-- message is kept for the next time the keyboard opens.
+---------------------------------------------------------------------------
+-- The keys the header binds for the keyboard in a fight (Bindings.lua asks
+-- whenever it binds the bar)
+function CK:DefineOverlays()
+    local keys = {}
+    for key in pairs(ACTIONS) do keys[key] = bindingButtonName(key) end
+    keys.PAD2 = "GamepadUnlockedChatClose"
+    keys[SEND_KEY] = FIGHT_SEND
+    ns.Bindings:DefineOverlay("keyboard", keys, not (self:Enabled() and self.db.settings.modules.keyboard))
+    if CK.Phrases then CK.Phrases:DefineOverlay() end
+end
+
+function CK:InFight()
+    return InCombatLockdown() and ns.Bindings:GetOverlay() == "keyboard"
+end
+
+-- The button with the Chat keyboard job, after its secure half: in a fight
+-- the keyboard follows what that did (opened or closed its keys); otherwise
+-- it opens or closes as it always has
+function CK:OnOpenerPressed()
+    if not InCombatLockdown() then return self:Toggle() end
+    local open = ns.Bindings:GetOverlay() == "keyboard"
+    if open and not self:IsOpen() then
+        self:Toggle()
+    elseif not open and self:IsOpen() then
+        self:CloseInFight()
+    end
+end
+
+-- B in a fight: closed, the message kept for next time
+function CK:CloseInFight()
+    if not self:IsOpen() then return end
+    local text = self:GetText()
+    if text and text:find("%S") then
+        self.draft = { text = text, attrs = self.chatAttrs }
+    end
+    self:CloseChat()
+end
+
+-- Y in a fight: the message sent the way the game's own chat box does
+function CK:SendNow()
+    if not self:IsOpen() then return end
+    if self.prompt then return end
+    local text = self:GetText():gsub("[\r\n]", " ")
+    if not text:find("%S") then return end
+    if text:sub(1, 1) == "/" then
+        if UIErrorsFrame then UIErrorsFrame:AddMessage(CK.L.COMMAND_COMBAT, 1, 0.1, 0.1, 1) end
+        return
+    end
+    local chatType = self:GetChatAttr("chatType") or "SAY"
+    local target
+    if self:GetChatAttr("reply") then
+        chatType = "WHISPER"
+        local last = ChatFrameUtil and ChatFrameUtil.GetLastTellTarget or ChatEdit_GetLastTellTarget
+        target = self:GetChatAttr("tellTarget") or (last and last())
+    elseif chatType == "WHISPER" or chatType == "BN_WHISPER" then
+        self:SendWhisper()
+        if chatType == "WHISPER" then self:RememberChannel() end
+        self:SetText("")
+        return
+    elseif chatType == "CHANNEL" then
+        target = self:GetChatAttr("channelTarget")
+    end
+    local send = C_ChatInfo and C_ChatInfo.SendChatMessage or SendChatMessage
+    send(text, chatType, nil, target)
+    self:RememberChannel()
+    self:SetText("")
+    if self.standalone then self:Close("sent") end
+end
+
 function CK:OnCombatStarting()
+    self.reopenAfterCombat = nil
+    if self:IsOpen() and not self.prompt and ns.IsActive() and ns.Bindings.header then
+        -- Kept open: its keys go to the header, and the bar takes back its
+        -- own under them
+        ns.Bindings:SetOverlay("keyboard")
+        self:DisableButtons()
+        if not ns.Bindings:IsSuspended() then return end
+        -- Another window still has the bar (a quest giver's): no keys for
+        -- the keyboard in this fight
+        ns.Bindings:SetOverlay(nil)
+    end
     self.reopenAfterCombat = self:IsOpen() and self.editBox or nil
     self:Close("combat")
     self:DisableButtons()
@@ -419,6 +522,12 @@ function CK:OnCombatEnded()
     -- Closed in the middle of a fight (the game refused something): its keys
     -- could not be given up then
     if self.bindingsActive and not self:IsOpen() then self:DisableButtons() end
+    if ns.Bindings.header and ns.Bindings:GetOverlay() == "keyboard" then
+        ns.Bindings:SetOverlay(nil)
+        -- Still open: it binds its keys itself again
+        if self:IsOpen() then self:EnableButtons() end
+        return
+    end
     local eb = self.reopenAfterCombat
     self.reopenAfterCombat = nil
     if not eb and self:WantsKeyboard() then

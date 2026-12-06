@@ -25,29 +25,18 @@ local function IsOurKey(button)
 		return false
 	end
 	button = button:upper()
-	-- A button the player gave a job on the Other buttons page (Options.lua), or bound to one of
-	-- Gamepad Unlocked's own commands in the game's Key Bindings screen.
-	if ns.db.plainKeys[button] or ns.Bindings:IsOwnCommand(GetBindingAction(button)) then
+	-- One of the eight of the grid, or a button outside it that has a job (Layout.lua), or one
+	-- bound to one of Gamepad Unlocked's own commands in the game's Key Bindings screen.
+	if ns.Layout.IsOwnKey(button) or ns.Bindings:IsOwnCommand(GetBindingAction(button)) then
 		return true
 	end
-	-- A button the chat keyboard or the quick phrases window is using while it is open (LB deletes,
-	-- held to go on deleting): for that long it is no stand-in either (Chat/Input.lua).
+	-- A button the chat keyboard, the quick phrases or the settings window is using while it is
+	-- open (LB changes the channel, held): for that long it is no stand-in either.
 	if ns.Chat and ns.Chat:HoldsKey(button) then
 		return true
 	end
-	-- The same for Gamepad Unlocked's settings window (Console.lua).
 	if ns.Console and ns.Console:HoldsKey(button) then
 		return true
-	end
-	for _, key in ipairs(ns.db.keys) do
-		if key:upper() == button then
-			return true
-		end
-	end
-	for _, key in ipairs(ns.db.modKeys) do
-		if key:upper() == button then
-			return true
-		end
 	end
 	for side = 1, 2 do
 		local key = ns.Mouse:GetManagedKey(side)
@@ -59,101 +48,38 @@ local function IsOurKey(button)
 end
 
 -- The client can make a controller button stand in for Shift, Ctrl or Alt, and out of the box the
--- left trigger is Shift and the left bumper is Ctrl. Held together with another button, such a
--- button makes a combination with a binding of its own (CTRL-PADDRIGHT), as the key on the
--- keyboard would. But a button used that way only reports a press of its own when it is tapped,
--- so a held trigger would never select a set, and a job given to the bumper would come late or
--- not at all. The stand-in is therefore switched off for the buttons Gamepad Unlocked uses and for
--- those the player gave a job on the Other buttons page, and left alone for every other.
---
--- The player can also choose the three buttons, on the Combinations page (Options.lua): the game
--- has no screen for it. A choice is kept in db.standIns, by modifier, as a button name or "none",
--- and stands in place of the game's own setting for that modifier while Gamepad Unlocked is active.
-local STAND_INS = { { "GamePadEmulateShift", "Shift" }, { "GamePadEmulateCtrl", "Ctrl" }, { "GamePadEmulateAlt", "Alt" } }
+-- left trigger is Shift and the left bumper is Ctrl. A button used that way only reports a press
+-- of its own when it is tapped, so a held trigger would never select a bar, and a job given to
+-- the bumper would come late or not at all. The stand-in is therefore switched off for the
+-- buttons Gamepad Unlocked uses, and the game's own setting is left alone for every other.
+-- (Versions up to 1.8 could pick the buttons to hold, for combinations; that is gone, and the
+-- game's own setting applies again.)
+local STAND_INS = { "GamePadEmulateShift", "GamePadEmulateCtrl", "GamePadEmulateAlt" }
 
--- A value of one of those settings that names a button.
 local function IsButton(value)
 	return value ~= nil and value ~= "" and value:upper() ~= NO_BUTTON:upper()
 end
 
--- The button meant to stand in for a modifier, in upper case, or nil for none: the player's
--- choice, else the game's own setting unless the player chose that same button for another
--- modifier (a button is one thing at a time). Whether the button is free to be held is not
--- looked at here.
-local function Intended(name, modifier)
-	local db = ns.db
-	local chosen = db.standIns[modifier]
-	if chosen then
-		return IsButton(chosen) and chosen or nil
-	end
-	local own = OwnValue(name)
-	if not IsButton(own) then
-		return nil
-	end
-	own = own:upper()
-	for _, button in pairs(db.standIns) do -- the choices for the other modifiers: this one has none
-		if button == own then
-			return nil
-		end
-	end
-	return own
-end
-
--- What the console variable for a modifier is to be while Gamepad Unlocked is active.
-local function WantedStandIn(name, modifier)
-	return function(db)
-		local button = Intended(name, modifier)
-		if db.standIns[modifier] then
-			-- The player's choice: that button, unless it is not free to be held.
-			return (button and not IsOurKey(button)) and button or NO_BUTTON
-		end
-		-- The game's own setting is left alone (nil) unless its button cannot be held: because it is
-		-- one of Gamepad Unlocked's or has a job, or because the player chose it for another modifier.
+local function WantedStandIn(name)
+	return function()
 		local own = OwnValue(name)
-		if IsOurKey(own) or (not button and IsButton(own)) then
+		if IsButton(own) and IsOurKey(own) then
 			return NO_BUTTON
 		end
 		return nil
 	end
 end
 
-for _, entry in ipairs(STAND_INS) do
-	entry[3] = WantedStandIn(entry[1], entry[2])
-end
-
--- The modifier key ("Shift", "Ctrl" or "Alt") this button is meant to stand in for, by the
--- player's choice or by the game's own setting, or nil; and the console variable that says so.
-function CVars:GetStandIn(button)
-	for _, entry in ipairs(STAND_INS) do
-		if Intended(entry[1], entry[2]) == button then
-			return entry[2], entry[1]
-		end
-	end
-	return nil
-end
-
 -- Whether the game is using this button as Shift, Ctrl or Alt at this very moment, whoever set
 -- that and whether or not Gamepad Unlocked is active.
 function CVars:IsStandInNow(button)
-	for _, entry in ipairs(STAND_INS) do
-		local value = GetCVar(entry[1])
+	for _, name in ipairs(STAND_INS) do
+		local value = GetCVar(name)
 		if value and value:upper() == button then
 			return true
 		end
 	end
 	return false
-end
-
--- The button that is held as a modifier ("Shift", "Ctrl" or "Alt") while Gamepad Unlocked is active:
--- the one meant for it, if it is free to be held. Nil for none.
-function CVars:GetCombinationButton(modifier)
-	for _, entry in ipairs(STAND_INS) do
-		if entry[2] == modifier then
-			local button = Intended(entry[1], entry[2])
-			return (button and not IsOurKey(button)) and button or nil
-		end
-	end
-	return nil
 end
 
 -- How fast the stick moves the mouse cursor. The client has three settings for it: the speed it
@@ -174,9 +100,9 @@ end
 local MANAGED = {
 	-- Lets the client read the controller at all. This is not Gamepad UI mode.
 	{ "GamePadEnable", function(db) return db.manageGamepad and "1" or nil end },
-	{ "GamePadEmulateShift", STAND_INS[1][3] },
-	{ "GamePadEmulateCtrl", STAND_INS[2][3] },
-	{ "GamePadEmulateAlt", STAND_INS[3][3] },
+	{ "GamePadEmulateShift", WantedStandIn("GamePadEmulateShift") },
+	{ "GamePadEmulateCtrl", WantedStandIn("GamePadEmulateCtrl") },
+	{ "GamePadEmulateAlt", WantedStandIn("GamePadEmulateAlt") },
 	-- The two buttons the client turns into mouse clicks while its stick pointer is out. It starts
 	-- with RT and RB, and RT is a trigger here; see Mouse.lua.
 	{ "GamePadCursorLeftClick", function() return ns.Mouse:GetManagedKey(1) end },
@@ -301,8 +227,9 @@ function CVars:RestoreAll()
 	end
 end
 
--- The player's own key bindings changed. One of them may have put a page arrow on a button the
--- game uses as a stand-in, or taken it off again, and the stand-in has to follow. This is looked
+-- The player's own key bindings changed. One of them may have put one of Gamepad Unlocked's
+-- commands on a button the game uses as a stand-in, or taken it off again, and the stand-in has
+-- to follow. This is looked
 -- at once, after the client has finished with the change; nobody's bindings change in a fight.
 local looking = false
 
@@ -311,9 +238,9 @@ local function LookAtStandIns()
 	if not ns.IsActive() then
 		return
 	end
-	for _, entry in ipairs(STAND_INS) do
+	for _, entry in ipairs(MANAGED) do
 		local name = entry[1]
-		if entry[3](ns.db) ~= ns.db.cvarApplied[name] then
+		if name:find("^GamePadEmulate") and entry[2](ns.db) ~= ns.db.cvarApplied[name] then
 			ns.RunOutOfCombat("cvars", function()
 				CVars:Apply()
 			end)

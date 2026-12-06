@@ -928,7 +928,36 @@ def _drawings():
     for name, entry in ROLES.items():
         out["Role-" + name] = (role(*entry), G, G)
     out["Logo"] = (logo(), G, G)
+    out["Controller"] = (controller(), PAD_TEX_W, PAD_TEX_H)
     return out
+
+
+# ---------------------------------------------------------------------------
+# The controller drawn behind the settings window's buttons (ConsolePad.lua): its outline only,
+# from tools/art/controller-shape.png (white on black, symmetric). Shown at PAD_W x PAD_H in the
+# window, the shape centred in it at PAD_SCALE window units to a pixel of the shape; ConsolePad
+# puts each button's square on the shape with the same numbers. Stored at 1024 x 512.
+# ---------------------------------------------------------------------------
+PAD_W, PAD_H, PAD_SCALE = 704, 352, 1.04
+PAD_TEX_W, PAD_TEX_H = 1024, 512
+
+
+def controller():
+    k = PAD_TEX_W / PAD_W
+    W, H = PAD_TEX_W, PAD_TEX_H
+    shape = Image.open(os.path.join(DRAWN, "controller-shape.png")).convert("L")
+    w, h = round(shape.width * PAD_SCALE * k * SS), round(shape.height * PAD_SCALE * k * SS)
+    body = mask(W, H)
+    body.paste(shape.resize((w, h), Image.BICUBIC), ((W * SS - w) // 2, (H * SS - h) // 2))
+    body = blur(body, 2).point(lambda v: 255 if v > 127 else 0)
+    body = blur(body, 0.5)
+    inner = blur(body.filter(ImageFilter.MinFilter(int(3 * k * SS) | 1)), 0.5)
+    ring = subtract(body, inner)
+    return over(
+        blank(W, H),
+        layer(vgradient(W, H, (36, 38, 46), (16, 17, 22)), body, 0.9),
+        layer((150, 140, 118), ring, 0.8),
+    )
 
 
 def main():

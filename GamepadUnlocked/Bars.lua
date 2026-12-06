@@ -2,7 +2,7 @@ local _, ns = ...
 local Layout = ns.Layout
 
 -- The frames the buttons live in: one bar, four sets, plus the decoration around each set
--- (a faint shade, trigger labels) and the handle for dragging the bar.
+-- (a faint shade, modifier labels) and the handle for dragging the bar.
 --
 -- The sets are protected frames, because they hold protected buttons. In combat only the secure
 -- code in Bindings.lua may resize them; everything in here that runs in combat touches the
@@ -109,12 +109,7 @@ local function PageTooltip(button)
 	GameTooltip_SetDefaultAnchor(GameTooltip, button)
 	GameTooltip:SetText(step > 0 and "Next page" or "Previous page", 0.37, 0.84, 1)
 	GameTooltip:AddLine(("Page %d of %d is showing. Each page has its own buttons."):format(Layout.GetPage(), Layout.GetPageCount()), 1, 1, 1, true)
-	local key = GetBindingKey(ns.Bindings.PAGE_COMMANDS[step > 0 and "next" or "prev"])
-	if key then
-		GameTooltip:AddLine(("%s does this."):format(Layout.GetKeyName(key)), 0.6, 0.6, 0.6, true)
-	else
-		GameTooltip:AddLine("No button does this yet: give it one under Other buttons in the settings (/gpu).", 0.6, 0.6, 0.6, true)
-	end
+	GameTooltip:AddLine("Any button can turn the page: give it the job in the settings (/gpu).", 0.6, 0.6, 0.6, true)
 	GameTooltip:Show()
 end
 
@@ -174,9 +169,13 @@ local function PlacePager(bars)
 	end
 end
 
--- Called (in combat too) when another page is shown. Text only.
+-- Called (in combat too) when another page is shown. Text, and the decoration of the bars that
+-- are off on that page (the secure header has hidden the bars themselves).
 function Bars:OnPageChanged(page)
 	self.pager.number:SetText(tostring(page))
+	for _, set in ipairs(Layout.SETS) do
+		self.deco[set]:SetShown(Layout.IsBarOn(set, page))
+	end
 end
 
 -- Out of combat.
@@ -296,12 +295,11 @@ function Bars:Apply()
 	self:UpdateLabels()
 	self:OnSetChanged(activeSet)
 	self:UpdateMover()
-	-- With nothing to turn (the regular action bars are the slots, or pages are switched off)
-	-- there is no pager. With the page selector switched off there is nothing to see or click,
-	-- but the arrows stay where a button bound to one finds them: only what can be seen of them
-	-- and their answering the mouse is taken away.
+	-- With one page there is no pager. With the page selector switched off there is nothing to
+	-- see or click, but the arrows stay where a button bound to one finds them: only what can be
+	-- seen of them and their answering the mouse is taken away.
 	local paging = Layout.GetPageCount() > 1
-	local shown = paging and ns.GetBarProfile().showPager
+	local shown = paging and ns.db.showPager
 	PlacePager(self)
 	self.pager:SetShown(shown)
 	for _, button in pairs(self.pageButtons) do
