@@ -3712,7 +3712,7 @@ test("the stance sets choice says what it comes to on this character", function(
 	eq(GameTooltip.lines[1], "Change with stance", "title")
 	truthy(GameTooltip.lines[2]:find("four layouts: Main %(no trigger%), LT, RT and LT %+ RT"), "it names the four layouts it is about")
 	truthy(GameTooltip.lines[2]:find("On this character: RT set, LT set and the D%-pad, on page 1%.$"), "a Druid on automatic")
-	truthy(GameTooltip.lines[2]:find("They change on one page only"), "with the rule about pages")
+	truthy(GameTooltip.lines[2]:find("Each page has its own ticks"), "with the rule about pages")
 	eq(GameTooltip.lines[2]:find("regular action bars as the slots"), nil, "and not a word about a setup the player is not using")
 	SlashCmdList.GAMEPADUNLOCKED("slots bars")
 	button:GetScript("OnEnter")(button)
@@ -4418,18 +4418,18 @@ test("with nothing changing by stance nothing is kept, and switching the stance 
 	M.Fire("ACTIONBAR_SLOT_CHANGED", 185)
 	M.Advance(0.01)
 	local header = M.frames.GamepadUnlockedHeader
-	eq(header:GetAttribute("fc-keep-1-1-1"), 185, "in Cat the button shows the slot that holds the form")
-	eq(header:GetAttribute("fc-keep-3-1-1"), 185, "and in Bear")
-	eq(header:GetAttribute("fc-keep-0-1-1"), nil, "as a caster it is the button's own slot: nothing to borrow")
+	eq(header:GetAttribute("fc-keep-1-1-1-1"), 185, "in Cat the button shows the slot that holds the form")
+	eq(header:GetAttribute("fc-keep-1-3-1-1"), 185, "and in Bear")
+	eq(header:GetAttribute("fc-keep-1-0-1-1"), nil, "as a caster it is the button's own slot: nothing to borrow")
 	SlashCmdList.GAMEPADUNLOCKED("stance rt")
-	eq(header:GetAttribute("fc-keep-1-1-1"), nil, "the left set no longer changes: nothing to keep")
+	eq(header:GetAttribute("fc-keep-1-1-1-1"), nil, "the left set no longer changes: nothing to keep")
 	SlashCmdList.GAMEPADUNLOCKED("stance auto")
-	eq(header:GetAttribute("fc-keep-1-1-1"), 185, "back on automatic")
+	eq(header:GetAttribute("fc-keep-1-1-1-1"), 185, "back on automatic")
 	M.actions[73] = { texture = "claw", spell = 1082 } -- the game's own Cat bar has something on that button
 	M.Fire("ACTIONBAR_SLOT_CHANGED", 73)
 	M.Advance(0.01)
-	eq(header:GetAttribute("fc-keep-1-1-1"), nil, "Cat has its own: not kept there")
-	eq(header:GetAttribute("fc-keep-3-1-1"), 185, "still kept in Bear")
+	eq(header:GetAttribute("fc-keep-1-1-1-1"), nil, "Cat has its own: not kept there")
+	eq(header:GetAttribute("fc-keep-1-3-1-1"), 185, "still kept in Bear")
 	M.ShapeshiftTo("Cat Form")
 	eq(ns.Buttons:GetSlot(1, 1), 73, "Cat shows its own")
 	M.ShapeshiftTo("Bear Form")
@@ -4500,11 +4500,11 @@ test("a shapeshift already on the bar at login is kept once the game has listed 
 	Load()
 	M.Advance(0.01)
 	local header = M.frames.GamepadUnlockedHeader
-	eq(header:GetAttribute("fc-keep-1-2-1"), nil, "not known to be a form yet")
+	eq(header:GetAttribute("fc-keep-1-1-2-1"), nil, "not known to be a form yet")
 	M.forms = nil -- now it has
 	M.Fire("PLAYER_ENTERING_WORLD")
 	M.Advance(0.01)
-	eq(header:GetAttribute("fc-keep-1-2-1"), 193, "kept from then on")
+	eq(header:GetAttribute("fc-keep-1-1-2-1"), 193, "kept from then on")
 	M.ShapeshiftTo("Cat Form")
 	eq(ns.Buttons:GetSlot(2, 1), 193, "and there in the form")
 end)
@@ -4518,13 +4518,13 @@ test("slots announced all through a fight book one look for when it ends, and st
 	M.actions[193] = { texture = "cat", spell = 768 }
 	for _ = 1, 50 do M.Fire("ACTIONBAR_SLOT_CHANGED", 193) end -- a macro's icon flickering, say
 	eq(#M.timers, before, "nothing is scheduled in the fight")
-	eq(M.frames.GamepadUnlockedHeader:GetAttribute("fc-keep-1-2-1"), nil, "and nothing handed over")
+	eq(M.frames.GamepadUnlockedHeader:GetAttribute("fc-keep-1-1-2-1"), nil, "and nothing handed over")
 	M.LeaveCombat()
-	eq(M.frames.GamepadUnlockedHeader:GetAttribute("fc-keep-1-2-1"), 193, "one look when it ends")
+	eq(M.frames.GamepadUnlockedHeader:GetAttribute("fc-keep-1-1-2-1"), 193, "one look when it ends")
 	M.actions[193] = nil
 	M.Fire("ACTIONBAR_SLOT_CHANGED", 193)
 	M.Advance(0.01)
-	eq(M.frames.GamepadUnlockedHeader:GetAttribute("fc-keep-1-2-1"), nil, "and the usual look after that")
+	eq(M.frames.GamepadUnlockedHeader:GetAttribute("fc-keep-1-1-2-1"), nil, "and the usual look after that")
 end)
 
 ---------------------------------------------------------------------------
@@ -5051,7 +5051,7 @@ test("where the Gamepad options put the stance bar on page 2, it is page 2's but
 	M.Fire("ACTIONBAR_SLOT_CHANGED", 221)
 	M.Advance(0.01)
 	local header = M.frames.GamepadUnlockedHeader
-	eq(header:GetAttribute("fc-keep-1-2-1"), 221, "the stance on page 2 is the one kept")
+	eq(header:GetAttribute("fc-keep-2-1-2-1"), 221, "the stance on page 2 is the one kept")
 	M.ShapeshiftTo("Cat Form")
 	eq(ns.Buttons:GetSlot(2, 1), 193, "page 1 does not change with the form at all")
 	M.MouseClick(M.frames.GamepadUnlockedPageNext)
@@ -6317,6 +6317,58 @@ test("picked as a layout, Main changes with the form on the stance page alone", 
 	M.ShapeshiftTo(nil)
 end)
 
+test("each page has its own ticks for what changes with the stance or form", function()
+	M.class = "DRUID"
+	M.lastGamepadSlot = 360
+	Load()
+	local function Slots(set)
+		local slots = {}
+		for index = 1, 8 do slots[index] = tostring(ns.Buttons:GetSlot(set, index)) end
+		return table.concat(slots, " ")
+	end
+	SlashCmdList.GAMEPADUNLOCKED("stance custom")
+	local O = ns.Options.internal
+	local caster = { Slots(0), nil, nil }
+	O.ToggleStanceLayout("stanceLT")
+	eq(ns.Layout.GetStanceFlags(nil, 1).stanceLT, true, "LT ticked on page 1")
+	eq(ns.Layout.GetStanceFlags(nil, 2).stanceLT or ns.Layout.GetStanceFlags(nil, 3).stanceLT, false, "and not on pages 2 and 3")
+	SlashCmdList.GAMEPADUNLOCKED("page 3")
+	O.ToggleStanceLayout("stanceMain")
+	eq(ns.Layout.GetStanceFlags(nil, 3).stanceMain, true, "Main ticked on page 3")
+	eq(ns.Layout.GetStanceFlags(nil, 1).stanceMain or ns.Layout.GetStanceFlags(nil, 2).stanceMain, false, "and not on pages 1 and 2")
+	truthy(ns.Layout.DescribeStance():find("LT set, on page 1; Main, on page 3"), "described page by page")
+	local page3 = Slots(0)
+	SlashCmdList.GAMEPADUNLOCKED("page 1")
+	local lt1 = ns.Buttons:GetSlot(1, 1)
+
+	M.EnterCombat()
+	M.ShapeshiftTo("Bear Form")
+	local bar = M.bonusbar
+	eq(ns.Buttons:GetSlot(1, 1), 181 + 84 + (bar - 1) * 8, "page 1 in Bear: the left set changes")
+	eq(Slots(0), caster[1], "and Main does not")
+	M.MouseClick(M.frames.GamepadUnlockedPageNext)
+	eq(ns.Buttons:GetSlot(1, 1), lt1 + 28, "page 2 in Bear: nothing changes")
+	M.MouseClick(M.frames.GamepadUnlockedPageNext)
+	eq(Slots(0), "305 306 307 308 309 310 311 312", "page 3 in Bear: Main is Bear's own eight")
+	eq(ns.Buttons:GetSlot(1, 1), lt1 + 56, "and the left set does not change there")
+	M.ShapeshiftTo(nil)
+	eq(Slots(0), page3, "out of the form, page 3 is its own again")
+	M.LeaveCombat()
+
+	SlashCmdList.GAMEPADUNLOCKED("page 1")
+	O.ToggleStanceLayout("stanceLT")
+	eq(ns.db.stanceLT, false, "unticked on its only page, the left set no longer changes anywhere")
+	eq(ns.Layout.GetStanceFlags(nil, 3).stanceMain, true, "and page 3 keeps Main")
+end)
+
+test("a pick saved before the ticks were by page stays on the stance page", function()
+	M.class = "DRUID"
+	M.lastGamepadSlot = 360
+	Load({ stanceSet = "custom", stancePicked = true, stanceMain = true, stanceLT = true, jobsPaged = true })
+	eq(ns.Layout.GetStanceFlags(nil, 1).stanceMain and ns.Layout.GetStanceFlags(nil, 1).stanceLT, true, "on page 1, the stance page")
+	eq(ns.Layout.GetStanceFlags(nil, 2).stanceMain or ns.Layout.GetStanceFlags(nil, 3).stanceLT, false, "and nowhere else")
+end)
+
 test("the stance menu has a tick for each of the four layouts, which starts from what changes now", function()
 	M.class = "DRUID"
 	M.lastGamepadSlot = 360
@@ -6358,9 +6410,15 @@ test("the stance menu has a tick for each of the four layouts, which starts from
 	Pick(menus.last, "Main")
 	Pick(menus.last, "LT")
 	Pick(menus.last, "LT + RT")
-	eq(button:GetText(), "Nothing", "with all four unticked nothing changes")
+	eq(button:GetText(), "Nothing", "with all four unticked nothing changes on this page")
 	eq(#ns.Layout.GetStanceGroups(), 0, "no trigger layout")
-	eq(next(ns.Layout.GetMainFormSlots()), nil, "and not Main")
+	eq(ns.Layout.GetStanceFlags(nil, 2).stanceMain and ns.Layout.GetStanceFlags(nil, 3).stanceMain, true,
+		"pages 2 and 3 keep their own ticks: Main, as the ready-made choice had it there")
+	SlashCmdList.GAMEPADUNLOCKED("page 2")
+	Pick(menus.last, "Main")
+	SlashCmdList.GAMEPADUNLOCKED("page 3")
+	Pick(menus.last, "Main")
+	eq(next(ns.Layout.GetMainFormSlots()), nil, "unticked on every page, Main does not change at all")
 end)
 
 test("a Paladin's auras are on the stance bar and are no stances: nothing changes with them", function()

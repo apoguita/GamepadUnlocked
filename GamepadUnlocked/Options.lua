@@ -260,7 +260,7 @@ end
 
 -- What the Stance sets choice comes to on this character, said under its explanation.
 local function StanceTooltip()
-	local text = ("The bar has four layouts: Main (no trigger), %s, %s and %s. Tick the ones that show different buttons in each stance or form, so that a stance has its own abilities there. You can tick Main and two of the other three: that is all the game has room to store. Untick all four and nothing changes with your stance. They change on one page only, and the other pages are the same in every stance."):format(
+	local text = ("The bar has four layouts: Main (no trigger), %s, %s and %s. Tick the ones that show different buttons in each stance or form, so that a stance has its own abilities there. You can tick Main and two of the other three: that is all the game has room to store. Untick all four and nothing changes with your stance. Each page has its own ticks: these are for the page the bar is showing. A layout ticked on more than one page shows the same buttons in a stance on each of them, and the two trigger layouts at most are counted over all the pages."):format(
 		LayoutName(Layout.SET_LT), LayoutName(Layout.SET_RT), LayoutName(Layout.SET_BOTH))
 	if Layout.GetSlotSource() ~= "gamepad" and ns.GetBarProfile().stanceSet == "auto" then
 		text = text .. " With the regular action bars as the slots, nothing changes until you tick a layout."
@@ -271,16 +271,23 @@ local function StanceTooltip()
 	return ("%s\n\nOn this character: %s."):format(text, Layout.DescribeStance())
 end
 
--- The player's own pick of the layouts that change with the stance. `flags` is the four settings
--- of Layout.STANCE_LAYOUTS. More trigger sets than there is room for: the last are dropped, and
--- that is said.
+-- The player's own pick of the layouts that change with the stance on the page the bar shows.
+-- `flags` is the four settings of Layout.STANCE_LAYOUTS. More trigger sets than there is room
+-- for, over all the pages: the last are dropped, and that is said. Typed in full after a
+-- ready-made choice (/gpu stance custom), the other pages start with nothing ticked.
 local function SetStanceLayouts(flags)
-	local dropped = Layout.LimitStanceSets(flags)
 	local profile = ns.GetBarProfile()
-	for _, entry in ipairs(Layout.STANCE_LAYOUTS) do
-		profile[entry[1]] = flags[entry[1]] and true or false
+	if profile.stanceSet ~= "custom" then
+		profile.stancePages = {}
+		profile.stanceSet = "custom"
 	end
-	profile.stanceSet = "custom"
+	local pages = Layout.OwnStancePick()
+	local pick = {}
+	for _, entry in ipairs(Layout.STANCE_LAYOUTS) do
+		pick[entry[1]] = flags[entry[1]] and true or nil
+	end
+	pages[Layout.GetPage()] = pick
+	local dropped = Layout.SyncStancePages(ns.GetBarProfile())
 	if dropped then
 		ns.Print(("Only two of %s, %s and %s can change with your stance or form: the game has a place to keep the buttons of two. The third was left as it is."):format(
 			LayoutName(Layout.SET_LT), LayoutName(Layout.SET_RT), LayoutName(Layout.SET_BOTH)))
@@ -291,17 +298,29 @@ local function SetStanceLayouts(flags)
 	end
 end
 
--- Ticks or unticks one layout, starting from what changes now, whatever choice that came from.
+-- Ticks or unticks one layout on the page the bar shows, starting from what changes now,
+-- whatever choice that came from. The other pages keep their own ticks.
 local function ToggleStanceLayout(key)
+	Layout.OwnStancePick()
 	local flags = Layout.GetStanceFlags()
 	local wanted = not flags[key]
-	if wanted and key ~= "stanceMain" then
-		local count = 0
-		for index = 2, #Layout.STANCE_LAYOUTS do
-			count = count + (flags[Layout.STANCE_LAYOUTS[index][1]] and 1 or 0)
+	local profile = ns.GetBarProfile()
+	-- A trigger layout ticked on no page yet needs room of its own; one ticked on another page
+	-- shares that page's.
+	local shared = profile.stanceSet == "custom" and profile[key]
+	if wanted and key ~= "stanceMain" and not shared then
+		local used = {}
+		for page = 1, Layout.NUM_PAGES do
+			local pageFlags = Layout.GetStanceFlags(nil, page)
+			for index = 2, #Layout.STANCE_LAYOUTS do
+				local other = Layout.STANCE_LAYOUTS[index][1]
+				if pageFlags[other] then used[other] = true end
+			end
 		end
+		local count = 0
+		for _ in pairs(used) do count = count + 1 end
 		if count >= Layout.MAX_STANCE_SETS then
-			ns.Print(("Only two of %s, %s and %s can change with your stance or form: the game has a place to keep the buttons of two. Untick one of them first."):format(
+			ns.Print(("Only two of %s, %s and %s can change with your stance or form, over all the pages: the game has a place to keep the buttons of two. Untick one of them first, on every page it is ticked."):format(
 				LayoutName(Layout.SET_LT), LayoutName(Layout.SET_RT), LayoutName(Layout.SET_BOTH)))
 			return
 		end

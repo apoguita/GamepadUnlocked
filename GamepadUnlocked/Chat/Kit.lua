@@ -416,6 +416,39 @@ function K.Detail(parent, width)
 end
 
 ---------------------------------------------------------------------------
+-- A scroll bar: a thin track and a thumb that says how much of a list is in
+-- view and where. Shown only when there is more than fits. Place it with
+-- SetPoint like a frame; Update(total, visible, first) in any unit (entries,
+-- pixels), first counted from 0.
+---------------------------------------------------------------------------
+local BAR_W, THUMB_MIN = 4, 18
+
+function K.ScrollBar(parent)
+    local s = CK.NewFrame("Frame", nil, parent)
+    s:SetWidth(BAR_W)
+    s.track = K.Solid(s, C.line2, 0.9, "ARTWORK")
+    s.track:SetAllPoints()
+    s.thumb = K.Solid(s, C.dimGold, 1, "ARTWORK", 1)
+    s.thumb:SetWidth(BAR_W)
+    function s:Update(total, visible, first)
+        if not total or total <= visible or visible <= 0 then
+            self:Hide()
+            return
+        end
+        self:Show()
+        local h = self:GetHeight()
+        local thumb = math.max(THUMB_MIN, math.floor(h * visible / total + 0.5))
+        local room = math.max(0, h - thumb)
+        local at = math.max(0, math.min(1, first / (total - visible)))
+        self.thumb:SetHeight(thumb)
+        self.thumb:ClearAllPoints()
+        self.thumb:SetPoint("TOPLEFT", self, "TOPLEFT", 0, -math.floor(room * at + 0.5))
+    end
+    s:Hide()
+    return s
+end
+
+---------------------------------------------------------------------------
 -- The lists picker: in place of the detail panel, the same width. A kicker
 -- and a title, its lists' tabs (LB / RB), then the entries with their
 -- sections. def = { kicker, title, lists = { { label, entries = function()
@@ -446,6 +479,8 @@ function K.Picker(parent, width, host)
     p.text:Hide()
     p.tabs = {}
     p.rows = {}
+    -- In the right margin, beside the entries
+    p.bar = K.ScrollBar(p)
     p:SetScript("OnMouseWheel", function(self, delta) self:Move(-delta * 3) end)
     p:Hide()
 
@@ -679,6 +714,10 @@ function K.Picker(parent, width, host)
             end
         end
         for i = max + 2, #self.rows do self.rows[i]:Hide() end
+        self.bar:ClearAllPoints()
+        self.bar:SetPoint("TOPRIGHT", self, "TOPRIGHT", -4, top)
+        self.bar:SetHeight(math.max(1, math.min(max * PICK_ROW, self:GetHeight() + top - 12)))
+        self.bar:Update(#self.entries, max, self.offset)
         if #self.entries == 0 then
             local r = row(1)
             r:ClearAllPoints()

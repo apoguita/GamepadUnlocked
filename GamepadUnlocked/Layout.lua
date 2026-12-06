@@ -827,12 +827,14 @@ Layout.NUM_STANCES = NUM_STANCE_BARS
 
 Layout.STANCE_CHOICES = { "auto", "none", "lt", "rt", "both", "ltrt", "all", "custom" }
 
--- "custom" is the player's own pick of the layouts that change on the stance page, one setting
--- each: { the setting, the word for it in /gpu stance custom, the set }. Main changes by the form
--- (its eight buttons, kept in the spare controller slots: Layout.GetMainFormSlots); a trigger set
--- changes by the stance bar. There is room for two trigger sets, so two of the three at most.
--- Picked this way, Main changes on the stance page alone, like the trigger sets: every other
--- page is the same in every stance.
+-- "custom" is the player's own pick of the layouts that change with the stance, page by page,
+-- one setting each: { the setting, the word for it in /gpu stance custom, the set }. Main changes
+-- by the form (its eight buttons, kept in the spare controller slots: Layout.GetMainFormSlots); a
+-- trigger set changes by the stance bar. Each page has its own four ticks (profile.stancePages),
+-- but the game has room for one copy of each layout's stance slots: a layout ticked on two pages
+-- shows the same buttons in a stance on both. There is room for two trigger sets, so two of the
+-- three at most, counted over all the pages. The four settings of the profile itself say which
+-- layouts are ticked on some page (Layout.SyncStancePages): what has slots kept for it.
 Layout.STANCE_LAYOUTS = {
 	{ "stanceMain", "main", 0 },
 	{ "stanceLT", "lt", 1 },
@@ -859,6 +861,110 @@ function Layout.LimitStanceSets(flags)
 		end
 	end
 	return dropped
+end
+
+local STANCE_KEYS = {}
+for _, entry in ipairs(Layout.STANCE_LAYOUTS) do STANCE_KEYS[entry[1]] = true end
+
+-- Makes the profile's four settings what the pages tick between them, and clears from every
+-- page a third trigger set there is no room for. Leaves a profile with no pages of its own (one
+-- saved before they were) alone. Returns true when one was dropped.
+function Layout.SyncStancePages(profile)
+	local pages = profile.stancePages
+	if type(pages) ~= "table" then
+		return Layout.LimitStanceSets(profile)
+	end
+	for page in pairs(pages) do
+		if type(page) ~= "number" or page % 1 ~= 0 or page < 1 or page > NUM_PAGES then
+			pages[page] = nil
+		end
+	end
+	local union = {}
+	for page = 1, NUM_PAGES do
+		local pick = pages[page]
+		if type(pick) ~= "table" then
+			pick = {}
+			pages[page] = pick
+		end
+		for key, value in pairs(pick) do
+			if value ~= true or not STANCE_KEYS[key] then
+				pick[key] = nil
+			end
+		end
+		for _, entry in ipairs(Layout.STANCE_LAYOUTS) do
+			union[entry[1]] = union[entry[1]] or pick[entry[1]] or false
+		end
+	end
+	local dropped = Layout.LimitStanceSets(union)
+	for _, entry in ipairs(Layout.STANCE_LAYOUTS) do
+		local key = entry[1]
+		profile[key] = union[key] and true or false
+		if not union[key] then
+			for page = 1, NUM_PAGES do pages[page][key] = nil end
+		end
+	end
+	return dropped
+end
+
+-- The player's own pick for each page: pages[page] = { stanceMain = true, ... }. A setup saved
+-- before the pick was by page had it on the stance page alone, so it goes there, and nothing
+-- on the bar changes.
+local function StancePages(profile)
+	if type(profile.stancePages) ~= "table" then
+		local pages = {}
+		for page = 1, NUM_PAGES do pages[page] = {} end
+		local home = pages[Layout.GetStancePage()] or pages[1]
+		for _, entry in ipairs(Layout.STANCE_LAYOUTS) do
+			home[entry[1]] = profile[entry[1]] and true or nil
+		end
+		profile.stancePages = pages
+		Layout.SyncStancePages(profile)
+	end
+	return profile.stancePages
+end
+
+-- What changes with the stance on `page`: on[set] for a set whose stance slots show there, and
+-- on.main when Main's form layouts do. `choice` is the stance choice to answer for; the one in
+-- force without it. The ready-made choices change the sets on the stance page alone, and Main
+-- on every page.
+function Layout.GetPageStance(page, choice)
+	local profile = ns.GetBarProfile()
+	choice = choice or profile.stanceSet
+	local on = {}
+	if choice == "custom" then
+		local pick = StancePages(profile)[page] or {}
+		for _, entry in ipairs(Layout.STANCE_LAYOUTS) do
+			on[entry[3]] = pick[entry[1]] or false
+		end
+		on.main = on[Layout.SET_NONE]
+		on[Layout.SET_NONE] = false -- the player's pick has no D-pad of its own: Main is the form layouts
+		return on
+	end
+	on.main = true
+	local here = page == Layout.GetStancePage()
+	for _, group in ipairs(Layout.GetStanceGroups(choice)) do
+		on[group.set] = here
+	end
+	return on
+end
+
+-- Makes what changes now, page by page, the player's own pick, whatever choice it came from,
+-- and returns the pages.
+function Layout.OwnStancePick()
+	local profile = ns.GetBarProfile()
+	if profile.stanceSet ~= "custom" then
+		local pages = {}
+		for page = 1, NUM_PAGES do
+			pages[page] = {}
+			for key, value in pairs(Layout.GetStanceFlags(nil, page)) do
+				pages[page][key] = value or nil
+			end
+		end
+		profile.stancePages = pages
+		profile.stanceSet = "custom"
+		Layout.SyncStancePages(profile)
+	end
+	return StancePages(profile)
 end
 
 -- Classes whose forms replace everything they can do. In Cat or Bear form a Druid cannot use a
@@ -1014,22 +1120,26 @@ function Layout.GetStanceCondition()
 	return table.concat(parts, "; ")
 end
 
--- What changes with the stance as the four settings of "custom", whatever the choice is: the
--- player's own pick, or what a ready-made choice comes to on this character. Ticking one of the
--- four on the settings page starts from this.
-function Layout.GetStanceFlags(choice)
+-- What changes with the stance on `page` (the one shown without it) as the four settings of
+-- "custom", whatever the choice is: the player's own pick for that page, or what a ready-made
+-- choice comes to there on this character. Ticking one of the four in the settings starts from
+-- this.
+function Layout.GetStanceFlags(choice, page)
 	local profile = ns.GetBarProfile()
 	local flags = {}
 	choice = choice or profile.stanceSet
+	page = page or Layout.GetPage()
 	if choice == "custom" then
+		local pick = StancePages(profile)[page] or {}
 		for _, entry in ipairs(Layout.STANCE_LAYOUTS) do
-			flags[entry[1]] = profile[entry[1]] and true or false
+			flags[entry[1]] = pick[entry[1]] and true or false
 		end
 		return flags
 	end
 	local changing = {}
+	local here = page == Layout.GetStancePage()
 	for _, group in ipairs(Layout.GetStanceGroups(choice)) do
-		changing[group.set] = group.last == 8
+		changing[group.set] = here and group.last == 8
 	end
 	for _, entry in ipairs(Layout.STANCE_LAYOUTS) do
 		flags[entry[1]] = changing[entry[3]] or false
@@ -1091,14 +1201,32 @@ function Layout.DescribeStanceGroups(groups, main)
 end
 
 -- The same with the page they change on, where there is more than one page:
--- "RT set, LT set and the D-pad, on page 1". "nothing" for none.
+-- "RT set, LT set and the D-pad, on page 1". The player's own pick, page by page: "Main and LT
+-- set, on page 1; RT set, on page 3". "nothing" for none.
 function Layout.DescribeStance()
-	local main = Layout.IsCustomStance() and ns.GetBarProfile().stanceMain and gamepad.stanceValid and Layout.HasStances()
-	local described = Layout.DescribeStanceGroups(Layout.GetStanceGroups(), main)
-	if not described then
-		return "nothing"
-	elseif Layout.GetPageCount() > 1 then
-		return ("%s, on page %d"):format(described, Layout.GetStancePage())
+	if not Layout.IsCustomStance() then
+		local described = Layout.DescribeStanceGroups(Layout.GetStanceGroups())
+		if not described then
+			return "nothing"
+		elseif Layout.GetPageCount() > 1 then
+			return ("%s, on page %d"):format(described, Layout.GetStancePage())
+		end
+		return described
 	end
-	return described
+	local groups = Layout.GetStanceGroups()
+	local mainRoom = gamepad.stanceValid and Layout.HasStances()
+	local several = Layout.GetPageCount() > 1
+	local parts = {}
+	for page = 1, several and NUM_PAGES or 1 do
+		local on = Layout.GetPageStance(several and page or Layout.GetPage())
+		local here = {}
+		for _, group in ipairs(groups) do
+			if on[group.set] then here[#here + 1] = group end
+		end
+		local described = Layout.DescribeStanceGroups(here, mainRoom and on.main)
+		if described then
+			parts[#parts + 1] = several and ("%s, on page %d"):format(described, page) or described
+		end
+	end
+	return #parts > 0 and table.concat(parts, "; ") or "nothing"
 end

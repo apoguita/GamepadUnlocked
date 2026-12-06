@@ -41,6 +41,8 @@ local DEFAULTS = {
 	stanceLT = false,
 	stanceRT = false,
 	stanceBoth = false,
+	-- stancePages = { [page] = { stanceMain = true, ... } }: the same four, ticked page by page
+	-- (Layout.GetPageStance). Not here: a profile without it is given one from the four above.
 	manageGamepad = true,  -- turn controller input (GamePadEnable) on while Gamepad Unlocked is active
 	softInteract = true,   -- make the Interact command pick nearby loot, NPCs and objects by itself
 	interactReach = true,  -- use the Gamepad UI's wider interact arc and range
@@ -133,6 +135,7 @@ end
 local BAR_SETTINGS = {
 	page = true, pages = true, showPager = true, slotSource = true, stanceSet = true,
 	stanceMain = true, stanceLT = true, stanceRT = true, stanceBoth = true, stancePicked = true,
+	stancePages = true,
 }
 
 local function SanitizeBarSettings(bar)
@@ -144,7 +147,8 @@ local function SanitizeBarSettings(bar)
 	for _, entry in ipairs(ns.Layout.STANCE_LAYOUTS) do
 		if type(bar[entry[1]]) ~= "boolean" then bar[entry[1]] = DEFAULTS[entry[1]] end
 	end
-	ns.Layout.LimitStanceSets(bar)
+	if bar.stancePages ~= nil and type(bar.stancePages) ~= "table" then bar.stancePages = nil end
+	ns.Layout.SyncStancePages(bar)
 	if type(bar.stancePicked) ~= "boolean" then bar.stancePicked = DEFAULTS.stancePicked end
 end
 
@@ -547,7 +551,9 @@ local function SelectBarProfile()
 	local profile = db.barProfiles[group]
 	if type(profile) ~= "table" then
 		profile = {}
-		for key in pairs(BAR_SETTINGS) do profile[key] = db[key] end
+		for key in pairs(BAR_SETTINGS) do
+			profile[key] = type(db[key]) == "table" and CopyTable(db[key]) or db[key]
+		end
 		db.barProfiles[group] = profile
 	end
 	SanitizeBarSettings(profile)

@@ -292,9 +292,16 @@ local function IsFormSpell(spell)
 	return false
 end
 
+-- True while the page being shown changes this button with the stance.
+local function ChangesHere(fc)
+	local header = ns.Bindings.header
+	local page = header and header:GetAttribute("fc-page") or 1
+	return header and header:GetAttribute(("fc-change-%d-%d-%d"):format(page, fc.set, fc.index)) and true or false
+end
+
 local function NoteFormSpell(button)
 	local fc = button.fc
-	if not (fc.group and fc.spell) or Layout.GetPage() ~= Layout.GetStancePage() then
+	if not (fc.group and fc.spell) or not ChangesHere(fc) then
 		return
 	end
 	local character = UnitGUID("player")
@@ -318,10 +325,11 @@ local function HoldsForm(slot)
 	return (kind == "spell" or (kind == "macro" and subKind == "spell")) and IsFormSpell(id)
 end
 
--- The slot a button that changes with the stance has in each stance: [0] is its slot on the
--- stance page while no stance bar is up, [1] and up its slot in that stance.
-local function OwnSlots(fc)
-	local slots = { [0] = Layout.GetSlot(fc.set, fc.index, Layout.GetStancePage()) }
+-- The slot a button that changes with the stance has in each stance on `page`: [0] is its slot
+-- on that page while no stance bar is up, [1] and up its slot in that stance (the same on every
+-- page that changes it).
+local function OwnSlots(fc, page)
+	local slots = { [0] = Layout.GetSlot(fc.set, fc.index, page) }
 	for stance = 1, Layout.NUM_STANCES do
 		slots[stance] = Layout.GetStanceSlot(fc.group, stance, fc.index)
 	end
@@ -338,25 +346,27 @@ local function UpdateKept()
 	local changed = false
 	for _, button in ipairs(all) do
 		local fc = button.fc
-		local slots, source = nil, nil
-		if fc.group then
-			slots = OwnSlots(fc)
-			for stance = 0, Layout.NUM_STANCES do
-				if HoldsForm(slots[stance]) then
-					source = slots[stance]
-					break
+		for page = 1, Layout.NUM_PAGES do
+			local slots, source = nil, nil
+			if fc.group and header:GetAttribute(("fc-change-%d-%d-%d"):format(page, fc.set, fc.index)) then
+				slots = OwnSlots(fc, page)
+				for stance = 0, Layout.NUM_STANCES do
+					if HoldsForm(slots[stance]) then
+						source = slots[stance]
+						break
+					end
 				end
 			end
-		end
-		for stance = 0, Layout.NUM_STANCES do
-			local name = ("fc-keep-%d-%d-%d"):format(stance, fc.set, fc.index)
-			local keep = nil
-			if source and not C_ActionBar.HasAction(slots[stance]) then
-				keep = source
-			end
-			if header:GetAttribute(name) ~= keep then
-				header:SetAttribute(name, keep)
-				changed = true
+			for stance = 0, Layout.NUM_STANCES do
+				local name = ("fc-keep-%d-%d-%d-%d"):format(page, stance, fc.set, fc.index)
+				local keep = nil
+				if source and not C_ActionBar.HasAction(slots[stance]) then
+					keep = source
+				end
+				if header:GetAttribute(name) ~= keep then
+					header:SetAttribute(name, keep)
+					changed = true
+				end
 			end
 		end
 	end
@@ -394,12 +404,6 @@ local function KeptMayHaveChanged()
 	end
 end
 
--- True while the page being shown is the one whose buttons change with the stance.
-local function FollowedPage()
-	local header = ns.Bindings.header
-	return header:GetAttribute("fc-page") == header:GetAttribute("fc-stance-page")
-end
-
 -- The stance bar the secure header is following right now, 0 for none. The state driver that
 -- tells it knows of no other answers (Layout.GetStanceCondition).
 local function FollowedStance()
@@ -415,8 +419,8 @@ local function OwnSlot(button)
 	if fc.set == Layout.SET_NONE and ns.Bindings.header:GetAttribute("fc-active-main-form") then
 		return fc.slot
 	end
-	if fc.group and FollowedPage() then
-		return OwnSlots(fc)[FollowedStance()]
+	if fc.group and ChangesHere(fc) then
+		return OwnSlots(fc, ns.Bindings.header:GetAttribute("fc-page") or 1)[FollowedStance()]
 	end
 	return fc.slot
 end
@@ -1089,19 +1093,29 @@ function Buttons:Assign()
 			end
 		end
 	end
+	-- What changes with the stance, page by page: Main's form layouts, and each set's stance slots
+	local pageStance = {}
+	for page = 1, Layout.NUM_PAGES do
+		pageStance[page] = page <= stored and Layout.GetPageStance(page) or {}
+		header:SetAttribute("fc-form-on-" .. page, pageStance[page].main or nil)
+	end
 	for _, set in ipairs(Layout.SETS) do
 		for index = 1, 8 do
 			local button, proxy = self.action[set][index], self.proxy[set][index]
 			local id = set .. "-" .. index
-			-- A button is a slot or has a job page by page. It changes with the stance if it is
-			-- a slot on the stance page, the one page where anything does.
+			-- A button is a slot or has a job page by page. It changes with the stance on each
+			-- page that changes its set and where it is a slot.
 			local isSlot = self:IsActionSlot(set, index)
-			local onStancePage = Layout.GetRole(set, index, nil, Layout.GetStancePage()) == "action"
-			local group = onStancePage and Layout.FindStanceGroup(groups, set, index) or nil
+			local group = Layout.FindStanceGroup(groups, set, index)
+			local anywhere = false
 			for page = 1, Layout.NUM_PAGES do
 				local slotThere = page <= stored and Layout.GetRole(set, index, nil, page) == "action"
 				header:SetAttribute(("fc-slot-%d-%s"):format(page, id), slotThere and Layout.GetSlot(set, index, page) or nil)
+				local change = group ~= nil and slotThere and pageStance[page][set] or false
+				header:SetAttribute(("fc-change-%d-%s"):format(page, id), change or nil)
+				anywhere = anywhere or change
 			end
+			if not anywhere then group = nil end
 			header:SetAttribute("fc-store-" .. id, group and group.store or nil)
 			header:SetAttribute("fc-offset-" .. id, group and group.offset + index - 1 or nil)
 			button.fc.group = group
@@ -1117,8 +1131,6 @@ function Buttons:Assign()
 	end
 	header:SetAttribute("fc-pages", Layout.GetPageCount())
 	header:SetAttribute("fc-page", Layout.GetPage())
-	header:SetAttribute("fc-stance-page", Layout.GetStancePage())
-	header:SetAttribute("fc-main-stance-page", Layout.IsCustomStance() or nil)
 	UpdateKept()
 	-- The driver tells the header which stance bar is up, at once and from then on. With nothing
 	-- set to change there is nothing for it to do: no button has stance slots to go to.

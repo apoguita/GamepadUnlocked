@@ -151,22 +151,23 @@ local MOUSE_ONCLICK = [=[
 ]=]
 
 -- Restricted snippet, self = header. Points every action button, and the key button over it, at
--- the slot it shows now: its slot on the page being shown or, on the stance page while a stance
--- bar is up, the stance's own. It runs when the page changes, when the stance does, and after
+-- the slot it shows now: its slot on the page being shown or, on a page that changes it with the
+-- stance while a stance bar is up, the stance's own. It runs when the page changes, when the stance does, and after
 -- Buttons:Assign has handed over new settings; the first two happen in the middle of a fight.
 --   fc-page, fc-pages          the page shown, and how many there are
 --   state-fc-stance            the stance bar that is up, 0 for none: kept by a state driver
---   fc-stance-page             the one page whose buttons change with the stance
+--   fc-change-<page>-<set>-<i> set when the button changes with the stance on that page (each
+--                              page has its own pick)
 --   fc-slot-<page>-<set>-<i>   a button's slot on each page; none for one that is not a slot
 --   fc-store-<set>-<i>         "pad" or "bar" for a button that changes with the stance
 --   fc-offset-<set>-<i>        how far into a stance's slots of that kind it sits
 --   fc-pad-<stance>            where each stance's slots of the two kinds begin
 --   fc-bar-<stance>
---   fc-main-stance-page        set when Main changes with the form on the stance page alone (the
---                              player's own pick of layouts); without it, on every page
---   fc-keep-<stance>-<set>-<i> the slot the button shows in that stance (0: in none) instead of
---                              its own there: one that holds a stance or form the player put on
---                              the button elsewhere, where this stance has nothing of its own
+--   fc-form-on-<page>          set when Main changes with the form on that page
+--   fc-keep-<page>-<stance>-<set>-<i>  the slot the button shows on that page in that stance (0:
+--                              in none) instead of its own there: one that holds a stance or form
+--                              the player put on the button elsewhere, where this stance has
+--                              nothing of its own
 -- The pictures follow the "action" attribute by themselves (Buttons.lua). Nothing here asks the
 -- game anything: what is in a slot is looked at by ordinary code, out of combat, which hands
 -- over the answer as fc-keep.
@@ -175,7 +176,7 @@ local ASSIGN = [=[
 	local stance = tonumber(self:GetAttribute("state-fc-stance")) or 0
 	local form = tonumber(self:GetAttribute("state-fc-main-form")) or 0
 	local main = self:GetAttribute("fc-main-form-" .. form)
-	if main and self:GetAttribute("fc-main-stance-page") and page ~= self:GetAttribute("fc-stance-page") then
+	if main and not self:GetAttribute("fc-form-on-" .. page) then
 		main = nil
 	end
 	local spell = main and self:GetAttribute("fc-main-spell-" .. form)
@@ -183,11 +184,11 @@ local ASSIGN = [=[
 	local previousSpell = self:GetAttribute("fc-active-main-spell")
 	self:SetAttribute("fc-active-main-form", main)
 	self:SetAttribute("fc-active-main-spell", spell)
-	local changing = page == self:GetAttribute("fc-stance-page")
 	for set = 0, 3 do
 		for i = 1, 8 do
 			local id = set .. "-" .. i
-			local slot = changing and self:GetAttribute("fc-keep-" .. stance .. "-" .. id)
+			local changing = self:GetAttribute("fc-change-" .. page .. "-" .. id)
+			local slot = changing and self:GetAttribute("fc-keep-" .. page .. "-" .. stance .. "-" .. id)
 			local store = not slot and changing and stance > 0 and self:GetAttribute("fc-store-" .. id)
 			if store then
 				local first = self:GetAttribute("fc-" .. store .. "-" .. stance)

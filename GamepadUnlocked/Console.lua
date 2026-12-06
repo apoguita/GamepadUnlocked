@@ -25,7 +25,7 @@ local KC = K.C
 local C = {}
 ns.Console = C
 
-local W, H = 820, 580
+local W, H = 1100, 640
 C.TABS = {}  -- { key, label }, in order (ConsolePages.lua)
 C.pages = {} -- [key] = the tab's page
 
@@ -85,15 +85,15 @@ function C:Toast(text, warn)
 end
 
 ---------------------------------------------------------------------------
--- The pages made of sections: a rail of sections (150), the section's list (380), a detail panel
--- (230) or the picker in its place
+-- The pages made of sections: a rail of sections (190), the section's list (520), a detail panel
+-- (330) or the picker in its place. Wide enough that a job's name is read whole.
 ---------------------------------------------------------------------------
 local RailPage = {}
 RailPage.__index = RailPage
 C.RailPage = RailPage
 
-local RAIL_W, LIST_W, DETAIL_W, GAP, BODY_H = 150, 380, 230, 12, 424
-local BUDGET = 420
+local RAIL_W, LIST_W, DETAIL_W, GAP, BODY_H = 190, 520, 330, 12, 484
+local BUDGET = BODY_H - 4
 local HEIGHT = { header = 32, check = 36, choice = 36, slider = 36, value = 36, button = 42 }
 local FOCUSABLE = { check = true, choice = true, slider = true, value = true, button = true }
 
@@ -358,6 +358,10 @@ function RailPage:Build(parent)
 	self.moreDown:SetSize(11, 11)
 	self.moreDown:SetPoint("BOTTOMRIGHT", list, "BOTTOMRIGHT", -4, -8)
 	for _, t in ipairs({ self.moreUp, self.moreDown }) do t:SetVertexColor(KC.dimGold[1], KC.dimGold[2], KC.dimGold[3]) end
+	-- In the gap beside the list: how much of it is in view, and where
+	self.listBar = K.ScrollBar(f)
+	self.listBar:SetPoint("TOPLEFT", list, "TOPRIGHT", 4, 0)
+	self.listBar:SetHeight(BODY_H)
 
 	-- The detail panel, the picker in its place
 	self.detail = K.Detail(f, DETAIL_W)
@@ -409,7 +413,7 @@ local function setShown(r, parts)
 	r.btn:SetShown(parts.btn or false)
 end
 
-local CHOICE_W, CHIP_MAX = 176, 200
+local CHOICE_W, CHIP_MAX = 220, 340
 
 function RailPage:LayoutRow(r, row, focused)
 	r.row = row
@@ -572,6 +576,7 @@ function RailPage:Render()
 	for j = n + 1, #self.rowsUI do self.rowsUI[j]:Hide() end
 	self.moreUp:SetShown(start > 1)
 	self.moreDown:SetShown(moreBelow)
+	self.listBar:Update(sum(1, #rows), BUDGET, sum(1, start - 1))
 	self:RenderSide()
 end
 
@@ -780,7 +785,7 @@ function RailPage:Help()
 end
 
 ---------------------------------------------------------------------------
--- Window: header (40), tabs (44), body (448), help bar (44)
+-- Window (1100 x 640): header (40), tabs (44), body (484), help bar (44)
 ---------------------------------------------------------------------------
 function C:Build()
 	if self.frame then return end
@@ -824,7 +829,7 @@ function C:Build()
 
 	-- Tabs, centered: LB, the tabs (as wide as the window lets them), RB
 	local count = #C.TABS
-	local tabW = math.min(126, math.floor((W - 2 * (34 + 6) - 40 - (count - 1) * 6) / count))
+	local tabW = math.min(170, math.floor((W - 2 * (34 + 6) - 40 - (count - 1) * 6) / count))
 	local tabsW = 34 + 6 + count * tabW + (count - 1) * 6 + 6 + 34
 	local x = math.floor((W - tabsW) / 2)
 	f.lbGlyph = K.Glyph(f, 34)
@@ -842,17 +847,17 @@ function C:Build()
 	f.rbGlyph = K.Glyph(f, 34)
 	f.rbGlyph:SetPoint("TOPLEFT", x + 40 + count * (tabW + 6), -47)
 
-	-- Body: 784 x 424 inside its margins
+	-- Body: the three columns, inside its margins
 	f.body = CK.NewFrame("Frame", nil, f)
 	f.body:SetPoint("TOPLEFT", 18, -98)
-	f.body:SetSize(784, 424)
+	f.body:SetSize(RAIL_W + LIST_W + DETAIL_W + 2 * GAP, BODY_H)
 	for _, def in ipairs(C.TABS) do
 		self.pages[def.key]:Build(f.body)
 	end
 
 	-- Help bar: the crumb on the left, the hints on the right
 	local bar = CK.NewFrame("Frame", nil, f)
-	bar:SetPoint("TOPLEFT", 2, -534)
+	bar:SetPoint("TOPLEFT", 2, -(98 + BODY_H + 12))
 	bar:SetSize(W - 4, 44)
 	local line = K.Solid(bar, KC.line3, 1, "BORDER")
 	line:SetPoint("TOPLEFT")

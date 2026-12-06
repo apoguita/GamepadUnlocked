@@ -165,7 +165,11 @@ C:AddTab({ key = "bar", label = "Bar", sections = {
 			if not Layout.HasStances() then
 				return "This class has no stance or form that changes what it can cast, so nothing changes here."
 			end
-			return "Turn on the layouts that show different buttons in each stance or form. Main and two of the other three at most: that is all the game has room for. On this character: " .. Layout.DescribeStance() .. "."
+			local which = ""
+			if Layout.GetPageCount() > 1 then
+				which = ("The ticks below are for page %d, the one the bar is showing: turn the page to set up another. "):format(Layout.GetPage())
+			end
+			return which .. "Turn on the layouts that show different buttons in each stance or form. Main and two of the other three at most, over all the pages: that is all the game has room for. A layout ticked on two pages shows the same buttons in a stance on both. On this character: " .. Layout.DescribeStance() .. "."
 		end)
 		for _, entry in ipairs(Layout.STANCE_LAYOUTS) do
 			b.check({ id = "stance-" .. entry[1], label = O.LayoutName(entry[3]), indent = true, tip = O.StanceTooltip,
