@@ -3,7 +3,7 @@
 Started 2026-12-06. A redesign of how Gamepad Unlocked is organized, top to bottom, decided one
 level at a time. The current organization grew bottom to top over earlier iterations, and many of
 its limits come from that design, not from the game. This document records the decisions made and
-the facts they rest on. Built in version 2.0.0; the "does today" notes below describe 1.x, the
+the facts they rest on. Built for the first release, 1.0.0; the "does today" notes below describe the build before it, the
 version it replaced.
 
 Each level lists what was **decided**, and what the code **does today** where it differs, because

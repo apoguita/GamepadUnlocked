@@ -1,10 +1,11 @@
 ## Interface: 16001
 ## Title: Gamepad Unlocked
 ## Notes: Controller bars for the normal interface: profiles, pages, four bars, stance versions. Does not use Gamepad UI mode.
-## Version: 2.0.0
+## Version: 1.0.0
 ## Author: apoguita
 ## X-License: MIT
 ## X-Website: https://github.com/apoguita/GamepadUnlocked
+## X-Curse-Project-ID: 1857340
 ## X-Forked-From: FreeControl by Sky Truax, https://github.com/skytruax/FreeControl
 ## IconTexture: Interface\AddOns\GamepadUnlocked\Art\Logo
 ## SavedVariables: GamepadUnlockedAccountDB, GamepadUnlockedChatDB, GamepadUnlockedDB, GamepadUnlockedKeysDB

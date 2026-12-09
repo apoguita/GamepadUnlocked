@@ -12,13 +12,10 @@ Name
     numbers stay out of it: the naming rule forbids them.
 
 Summary
-    FFXIV-style cross hotbar for controller and gamepad play in the normal interface, no Gamepad UI mode needed: hold LT, RT or both for 32 slots that take any spell, item or macro, as a light alternative to ConsolePort.
+    FFXIV-style controller cross hotbar for the normal interface, no Gamepad UI mode: profiles per talent spec, pages, bars that change with forms, radial wheels, a chat keyboard, and settings worked with the pad.
 
-    216 characters; the field takes 256 and asks for one clear sentence. Search matches the summary,
-    so it carries the words people type: controller, gamepad, cross hotbar, FFXIV, ConsolePort.
-    "ConsolePort" is here because the summary is the only honest place for it: it is what puts the
-    project in front of someone searching for that addon. To leave it out, end the sentence at
-    "macro."
+    Under the 256 characters the field takes, one sentence. Search matches the summary, so it
+    carries the words people type: controller, gamepad, cross hotbar, FFXIV.
 
 Main category        Action Bars
 Additional category  Combat
@@ -27,17 +24,17 @@ Source               https://github.com/apoguita/GamepadUnlocked
 Issues               https://github.com/apoguita/GamepadUnlocked/issues
 
 Logo
-    curseforge/logo.png (400 x 400)
+    curseforge/logo.png (400 x 400): the controller with an open padlock, drawn by
+    python tools/make_logo.py 400 curseforge/logo.png
 
 Description
-    curseforge/description.html, pasted into the editor's source view.
-    It is built from description.md by: python3 tools/make_listing.py description
-    Its pictures are the nine gallery pictures at a smaller size (curseforge/web/, loaded from
-    GitHub), so there is nothing to upload for them. The "?v=" on each link is there so that a
-    changed picture is fetched afresh: raise it in description.md when the pictures change.
+    curseforge/description.html, written by hand: paste it into the editor's source view (the
+    "<>" / Source button), not the visual editor. Its pictures are your screenshots, copied to
+    curseforge/web/screens/ and loaded from GitHub, so they show once that folder is pushed.
 
-Images, in this order
-    your own screenshots from the game first, then curseforge/gallery/01-hero.png to 09-mouse-mode.png
+Images
+    the same screenshots (curseforge/gallery/Controller Unlocked/) uploaded to the project's
+    Images, for the gallery on the project page.
 
 Files
     Nothing to upload by hand: pushing a version tag makes the release workflow send that version

@@ -194,7 +194,7 @@ local function SanitizeSettings(s)
 			end
 		end
 	end
-	-- As many wheels as there are, the ones with something in them at least (1.x and 2.0 had six)
+	-- As many wheels as there are, the ones with something in them at least (builds before the first release had six)
 	if not IsWhole(s.wheelCount, 0, 24) then s.wheelCount = PROFILE.wheelCount end
 	for wheel in pairs(s.wheels) do
 		if wheel > s.wheelCount then s.wheelCount = wheel end

@@ -3582,7 +3582,7 @@ end)
 
 
 ---------------------------------------------------------------------------
--- Profile › Page › Bar › Button (2.0)
+-- Profile › Page › Bar › Button
 ---------------------------------------------------------------------------
 local function Spell(spell, name)
 	M.book[#M.book + 1] = { spell = spell, name = name or ("Spell " .. spell) }

@@ -20,8 +20,6 @@
   docs/banner.png                        the README header
   docs/demo.gif                          the README animation: the four sets, one after the other
   docs/social.png                        for GitHub's Settings > Social preview
-  curseforge/description.html            curseforge/description.md as HTML, for the page editor's
-                                         source view (needs the "markdown" package)
 
 Every picture is an illustration built from the addon's own textures and layout numbers, and says
 so on the picture. The filled slots show a Rogue's spell icons. Those are Blizzard's: they are
@@ -232,8 +230,10 @@ def big(name):
 # ---------------------------------------------------------------------------
 @functools.lru_cache(maxsize=None)
 def logo():
-    """The project avatar: the addon's emblem, at the 400 x 400 CurseForge asks for."""
-    return make_art.ring_logo(400, 4)
+    """The project avatar, at the 400 x 400 CurseForge asks for: Gamepad Unlocked's own logo
+    (make_logo.py), not FreeControl's emblem."""
+    import make_logo
+    return make_logo.logo(400)
 
 
 # ---------------------------------------------------------------------------
@@ -906,14 +906,6 @@ def save_gif(frames, path, milliseconds=1150):
     reduced[0].save(path, save_all=True, append_images=reduced[1:], duration=milliseconds, loop=0, optimize=False)
 
 
-def description_html():
-    """The listing text as HTML: CurseForge's editor takes HTML in its source view, not Markdown."""
-    import markdown  # only this output needs it
-
-    with open(os.path.join(OUT, "description.md"), encoding="utf-8") as f:
-        return markdown.markdown(f.read(), extensions=["sane_lists"]) + "\n"
-
-
 def web_copy(path):
     """Writes the 1280 x 720 JPEG copy of one gallery picture and returns where it went. The
     colour is kept at full resolution so the lettering stays crisp."""
@@ -944,7 +936,6 @@ PICTURES = {
     "social": (social, os.path.join(DOCS, "social.png")),
     "demo": (demo_frames, os.path.join(DOCS, "demo.gif")),
     "web": (web_copies, WEB),
-    "description": (description_html, os.path.join(OUT, "description.html")),
 }
 
 
@@ -966,9 +957,6 @@ def main(arguments):
             for copy in result:
                 print("wrote %s (%d KB)" % (os.path.relpath(copy, ROOT), os.path.getsize(copy) // 1024))
             continue
-        elif name == "description":
-            with open(path, "w", encoding="utf-8") as f:
-                f.write(result)
         elif name == "logo":
             result.save(path)  # keeps its transparent corners
         else:
