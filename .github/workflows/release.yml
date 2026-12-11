@@ -1,21 +1,36 @@
-# Pushing a version tag (for example v0.1.0) builds the addon zip, attaches it to a GitHub
-# release, and uploads it to CurseForge.
+# Every push to main is a release: the tests run, the next version is worked out and tagged, the
+# addon zip is built, attached to a GitHub release, and uploaded to CurseForge as a Release file.
 #
-# The CurseForge upload needs two things: the project id in GamepadUnlocked/GamepadUnlocked.toc
-# (## X-Curse-Project-ID) and a repository secret named CF_API_TOKEN holding a CurseForge API
-# token. Without them the workflow still makes the GitHub release.
+# The version: one more than the last v* tag in this repository (v1.0.4 after v1.0.3). To jump
+# ahead (a minor or major version), raise "## X-Next-Version" in GamepadUnlocked/GamepadUnlocked.toc:
+# when it is higher than that, it is used instead. With no tag yet, the first release is one more
+# than X-Next-Version (1.0.0 was uploaded by hand).
+#
+# A push whose commit message contains [skip ci] releases nothing. Pushing a v* tag by hand
+# releases that tag, as before.
+#
+# The CurseForge upload needs the project id in the .toc (## X-Curse-Project-ID) and a repository
+# secret named CF_API_TOKEN holding a CurseForge API token. Without the token the workflow still
+# makes the GitHub release.
 name: Release
 
 on:
   push:
+    branches:
+      - main
     tags:
       - "v*"
+
+# One release at a time, in push order: two quick pushes cannot take the same version.
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   release:
     runs-on: ubuntu-latest
     permissions:
-      contents: write # to create the GitHub release
+      contents: write # to push the tag and create the GitHub release
     env:
       CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
       GH_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -25,5 +40,48 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install lupa (Lua 5.1 embedded in Python)
+        run: pip install lupa==2.8
+
+      - name: Run the tests (a failing test releases nothing)
+        run: python tools/tests/run.py
+
+      - name: Tag the next version
+        id: tag
+        if: github.ref_type == 'branch'
+        run: |
+          set -euo pipefail
+          floor=$(sed -n 's/^## X-Next-Version: *\([0-9.]*\).*/\1/p' GamepadUnlocked/GamepadUnlocked.toc | tr -d '\r')
+          floor=${floor:-1.0.0}
+          last=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n1)
+          if [ -n "$last" ]; then
+            if git describe --exact-match --tags HEAD >/dev/null 2>&1; then
+              # Pushed with its tag: the run for the tag releases it.
+              echo "This commit is tagged already: the tag's own run releases it."
+              echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
+            fi
+            IFS=. read -r a b c <<< "${last#v}"
+            next="$a.$b.$((c + 1))"
+          else
+            IFS=. read -r a b c <<< "$floor"
+            next="$a.$b.$((c + 1))"
+          fi
+          # X-Next-Version wins when it is higher
+          if [ "$(printf '%s\n%s\n' "$floor" "$next" | sort -V | tail -n1)" = "$floor" ] && [ "$floor" != "$next" ] \
+             && ! git rev-parse -q --verify "refs/tags/v$floor" >/dev/null; then
+            next="$floor"
+          fi
+          echo "Releasing v$next"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "v$next" -m "v$next"
+          git push origin "v$next"
+
       - name: Package and upload
+        if: steps.tag.outputs.skip != 'true'
         uses: BigWigsMods/packager@v2

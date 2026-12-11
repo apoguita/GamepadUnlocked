@@ -1433,7 +1433,21 @@ M.talentGroup = 1
 C_SpecializationInfo = { GetActiveSpecGroup = function() return M.talentGroup end }
 M.invalidEvents = {}
 C_EventUtils = { IsEventValid = function(event) return not M.invalidEvents[event] end }
+-- The game keeps a set of action slots for each talent group, the controller's among them, and
+-- swaps them at a switch, before it says so: M.slotsPerGroup turns that on.
+M.slotsPerGroup = false
+local groupSlots = {}
 function M.SwitchTalentGroup(group)
+	if M.slotsPerGroup and group ~= M.talentGroup then
+		local mine = {}
+		for slot = M.firstGamepadSlot, M.lastGamepadSlot do mine[slot] = M.actions[slot] end
+		groupSlots[M.talentGroup or 1] = mine
+		local theirs = groupSlots[group] or {}
+		for slot = M.firstGamepadSlot, M.lastGamepadSlot do
+			M.actions[slot] = theirs[slot]
+			M.Fire("ACTIONBAR_SLOT_CHANGED", slot)
+		end
+	end
 	M.talentGroup = group
 	M.Fire("ACTIVE_TALENT_GROUP_CHANGED", group, group == 1 and 2 or 1)
 end

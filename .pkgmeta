@@ -6,9 +6,8 @@ package-as: GamepadUnlocked
 move-folders:
   GamepadUnlocked/GamepadUnlocked: GamepadUnlocked
 
-manual-changelog:
-  filename: CHANGELOG.md
-  markup-type: markdown
+# No manual-changelog: every push to main is a release, so each one's changelog is made from the
+# commit messages since the last release.
 
 # The zip ships the addon and its licence, nothing else.
 license-output: LICENSE
@@ -21,3 +20,4 @@ ignore:
   - CHANGELOG.md
   - "*.code-workspace"
   - stance-plan.md
+  - redesign-plan.md

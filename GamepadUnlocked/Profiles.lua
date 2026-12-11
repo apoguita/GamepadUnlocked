@@ -126,12 +126,38 @@ end
 ---------------------------------------------------------------------------
 -- Writing down and putting back
 ---------------------------------------------------------------------------
+-- Primary (1) or Secondary (2), as the talent window has them; nil while the game does not say
+-- (early at login) or seals it. The way 1.x read it, which was right in the game.
+local function ActiveGroup()
+	local get = C_SpecializationInfo and C_SpecializationInfo.GetActiveSpecGroup or GetActiveTalentGroup
+	local group = get and get()
+	if ns.IsSealed(group) or (group ~= 1 and group ~= 2) then
+		return nil
+	end
+	return group
+end
+Profiles.GetActiveGroup = ActiveGroup
+
+-- The talents the profile was last chosen for: a switch is a change from these
+local lastGroup
+
+-- The game keeps a set of controller slots for each talent group, and swaps them itself at a
+-- switch. Until the profile has followed the switch (FollowGroup), the slots hold the other
+-- talent group's things, not the loaded profile's: nothing may be written down from them then.
+local function SlotsAreTheProfiles()
+	local group = ActiveGroup()
+	return lastGroup == nil or group == nil or group == lastGroup
+end
+
 -- Out of combat. Writes down what every slot holds, for the loaded profile. A slot the profile
 -- wanted filled and that could not be (a spell another talent group has, an item that is in the
 -- bank) keeps what it wanted in the record, until the player puts something else there.
 function Profiles:Record()
 	local profile = ns.profile
 	if not profile or busy or InCombatLockdown() or not Layout.HasGamepadSlots() then
+		return false
+	end
+	if not SlotsAreTheProfiles() then
 		return false
 	end
 	local record, unfilled = {}, profile.unfilled or {}
@@ -206,15 +232,16 @@ end
 -- Loading a profile
 ---------------------------------------------------------------------------
 -- Loads profile `id`. Out of combat: in a fight it is done when the fight ends, and that is said.
--- Returns true when it was loaded now.
-function Profiles:Load(id, quiet)
+-- Returns true when it was loaded now. `switched`: the game has just swapped in another talent
+-- group's slots, so the profile that was loaded is not written down from them.
+function Profiles:Load(id, quiet, switched)
 	local profile = ns.setup.profiles[id]
 	if not profile then
 		return false
 	end
 	if InCombatLockdown() then
 		ns.Print(("Profile %s loads when the fight ends: the game fills the controller's slots outside a fight only."):format(profile.name))
-		ns.RunOutOfCombat("profile-load", function() Profiles:Load(id, quiet) end)
+		ns.RunOutOfCombat("profile-load", function() Profiles:Load(id, quiet, switched) end)
 		return false
 	end
 	if id == ns.setup.active then
@@ -222,7 +249,9 @@ function Profiles:Load(id, quiet)
 	end
 	generation = generation + 1
 	waiting = false
-	self:Record()
+	if not switched then
+		self:Record()
+	end
 	ns.SelectProfile(id)
 	local _, missing = self:Restore()
 	if profile.slots == nil then
@@ -624,34 +653,35 @@ end
 ---------------------------------------------------------------------------
 -- Talent groups
 ---------------------------------------------------------------------------
--- Primary (1) or Secondary (2), as the talent window has them; nil while the game does not say
--- (early at login) or seals it. The way 1.x read it, which was right in the game.
-local function ActiveGroup()
-	local get = C_SpecializationInfo and C_SpecializationInfo.GetActiveSpecGroup or GetActiveTalentGroup
-	local group = get and get()
-	if ns.IsSealed(group) or (group ~= 1 and group ~= 2) then
-		return nil
-	end
-	return group
-end
-Profiles.GetActiveGroup = ActiveGroup
-
--- The talents the profile was last chosen for: a switch is a change from these
-local lastGroup
-
 -- Loads the profile linked to the active talents if they changed; talents with no profile linked
 -- are given the one in use. Out of combat.
+--
+-- The game has just swapped in the other talent group's slots: what they hold belongs to no
+-- profile, so the profile that was loaded is not written down from them (it was, whenever a slot
+-- changed before the switch), and the profile that follows is put back over them, even when it
+-- is the same one.
 local function FollowGroup(quiet)
 	local group = ActiveGroup()
 	if not group or group == lastGroup then
 		return
 	end
+	local switched = lastGroup ~= nil
 	lastGroup = group
 	local id = Profiles:GetList(group)[1]
 	if id and id ~= ns.setup.active and ns.setup.profiles[id] then
-		Profiles:Load(id, quiet)
+		Profiles:Load(id, quiet, switched)
 	else
 		Profiles:TieToActiveSpec()
+		if switched then
+			generation = generation + 1
+			waiting = false
+			local changed, missing = Profiles:Restore()
+			Profiles:Record()
+			if missing > 0 then
+				ns.Print(("Profile %s: %d of its buttons could not be filled (a spell these talents do not have, or an item or macro that is gone). They are kept for it, and filled when they can be."):format(ns.profile.name, missing))
+			end
+			if changed > 0 then ns.Refresh() end
+		end
 	end
 	if ns.Console then ns.Console:Refresh() end
 end
@@ -673,6 +703,14 @@ function Profiles:OnLogin()
 		end
 	end
 	Layout.Prepare()
+	if ns.setup.restoreAtLogin then
+		-- Asked for once, by hand in the saved settings: the slots are made to hold what the
+		-- profile has written down, before anything is written down from them.
+		ns.setup.restoreAtLogin = nil
+		if not InCombatLockdown() and Layout.HasGamepadSlots() then
+			self:Restore()
+		end
+	end
 	if group then
 		lastGroup = group
 		self:TieToActiveSpec()

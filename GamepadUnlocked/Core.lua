@@ -5,6 +5,7 @@ _G.GamepadUnlocked = ns
 
 ns.name = ADDON
 ns.version = C_AddOns.GetAddOnMetadata(ADDON, "Version") or "dev"
+if ns.version:find("@", 1, true) then ns.version = "dev" end -- run from the repository, not a release zip
 ns.ART = "Interface\\AddOns\\" .. ADDON .. "\\Art\\"
 
 ---------------------------------------------------------------------------
