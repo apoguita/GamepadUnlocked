@@ -81,7 +81,16 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git tag -a "v$next" -m "v$next"
           git push origin "v$next"
+          echo "ref=refs/tags/v$next" >> "$GITHUB_OUTPUT"
 
+      # The packager, run as the tag's own run would be: on a branch push it leaves a tagged
+      # commit to that run, and a tag pushed from here starts no run of its own.
       - name: Package and upload
         if: steps.tag.outputs.skip != 'true'
-        uses: BigWigsMods/packager@v2
+        env:
+          TAG_REF: ${{ steps.tag.outputs.ref }}
+        run: |
+          set -euo pipefail
+          curl -sSfL https://raw.githubusercontent.com/BigWigsMods/packager/v2/release.sh -o "$RUNNER_TEMP/release.sh"
+          ref="${TAG_REF:-$GITHUB_REF}"
+          GITHUB_REF="$ref" GITHUB_REF_NAME="${ref#refs/tags/}" bash "$RUNNER_TEMP/release.sh"
