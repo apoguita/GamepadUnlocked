@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## 1.0.4
+
+- **Fixed:** the game's tip "Assign an Interact Key binding under Control options" no longer comes
+  up at login while *Interact finds things by itself* is on. The fix is from FreeControl 1.9.1, by
+  Sky Truax.
+
+## 1.0.3
 
 - **Fixed: Esc opens the game menu again.** Once the mouse pointer button had been used, Esc (and
   the *Game menu* job) could turn the pointer on and off instead of opening the menu, until a

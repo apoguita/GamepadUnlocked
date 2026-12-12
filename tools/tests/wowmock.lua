@@ -39,7 +39,7 @@ local M = {
 	gamepadUI = false,
 	-- Defaults of a fresh Forever client (wowless's data for build 1.60.1.70888).
 	cvars = {
-		GamePadEnable = "1", SoftTargetInteract = "1", SoftTargetInteractArc = "0",
+		GamePadEnable = "1", SoftTargetInteract = "1", SoftTargetInteractArc = "0", interactKeyWarningTutorial = "0",
 		SoftTargetInteractRange = "10.000000", SoftTargetIconGameObject = "0",
 		ActionButtonUseKeyDown = "1", countdownForCooldowns = "0", GamepadStanceBarOverride = "3",
 		GamePadCursorLeftClick = "PADRTRIGGER", GamePadCursorRightClick = "PADRSHOULDER",

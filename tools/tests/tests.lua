@@ -2318,6 +2318,38 @@ test("a player who switched the game's pointer off themselves keeps it off", fun
 	eq(M.cvars.GamePadCursorAutoEnable, "0", "off and on again here, it is still as they had it")
 end)
 
+test("the game's tip about binding an Interact key stays away while Interact is on, and is the player's again without it", function()
+	Load()
+	eq(M.cvars.SoftTargetInteract, "3", "Interact on, by a controller button the game's tip does not count")
+	eq(M.cvars.interactKeyWarningTutorial, "1", "so the tip is marked as read")
+	ns.db.softInteract = false
+	ns.Refresh()
+	eq(M.cvars.interactKeyWarningTutorial, "0", "Interact left to the game, and the tip with it")
+	ns.db.softInteract = true
+	ns.Refresh()
+	eq(M.cvars.interactKeyWarningTutorial, "1", "on again")
+	SlashCmdList.GAMEPADUNLOCKED("off")
+	eq(M.cvars.interactKeyWarningTutorial, "0", "switched off: the player's own value is back")
+	SlashCmdList.GAMEPADUNLOCKED("on")
+	M.Fire("PLAYER_LOGOUT")
+	eq(M.cvars.interactKeyWarningTutorial, "0", "and at logout")
+end)
+
+test("a player who closed the game's Interact tip themselves keeps it closed", function()
+	M.cvars.interactKeyWarningTutorial = "1"
+	Load()
+	eq(ns.db.cvarBackup.interactKeyWarningTutorial, nil, "nothing to put back")
+	SlashCmdList.GAMEPADUNLOCKED("off")
+	eq(M.cvars.interactKeyWarningTutorial, "1", "it stays closed")
+end)
+
+test("a client without the Interact tip's console variable is left alone", function()
+	M.cvars.interactKeyWarningTutorial = nil
+	Load()
+	eq(M.cvars.interactKeyWarningTutorial, nil, "nothing was set")
+	eq(M.cvars.SoftTargetInteract, "3", "the rest is applied")
+end)
+
 -- A player's report on FreeControl 1.9.0: after Y had been used once, Esc turned the pointer on
 -- and off and no longer opened the game menu until a reload. These are FreeControl 1.9.1's tests.
 local function PressY()

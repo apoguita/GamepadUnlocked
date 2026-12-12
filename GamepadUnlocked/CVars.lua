@@ -133,6 +133,14 @@ local MANAGED = {
 	{ "GamePadCursorSpeedAccel", PointerSpeed("GamePadCursorSpeedAccel") },
 	{ "GamePadCursorSpeedMax", PointerSpeed("GamePadCursorSpeedMax") },
 	{ "SoftTargetInteract", function(db) return db.softInteract and SOFT_TARGET_ANY or nil end },
+	-- With the Interact key on and no key on "Interact With Target" in the game's own Key Bindings
+	-- screen, the game shows a tip at login: "Assign an Interact Key binding under Control options"
+	-- (Blizzard_Tutorials_Frame_Tutorials.lua). Gamepad Unlocked gives Interact to a controller
+	-- button with an override binding, which the tip does not count. This variable is the game's own
+	-- note that the tip has been read, the one its close button sets. It is set before the buttons
+	-- are bound (ns.Refresh), so a tip that is already up is taken down by the game when it hears
+	-- of the bindings. The fix is FreeControl 1.9.1's.
+	{ "interactKeyWarningTutorial", function(db) return db.softInteract and "1" or nil end },
 	-- The reach the Gamepad UI uses (Blizzard_Gamepad/Core.lua): in front of you, out to 20 yards,
 	-- and with the interact icon on objects as well as creatures.
 	{ "SoftTargetInteractArc", function(db) return db.softInteract and db.interactReach and "1" or nil end },
