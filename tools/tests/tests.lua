@@ -2282,6 +2282,7 @@ end)
 ---------------------------------------------------------------------------
 test("the game can be told not to bring its pointer out by itself, and its own settings come back afterwards", function()
 	Load()
+	SlashCmdList.GAMEPADUNLOCKED("windowpointer on") -- the game's rule for windows is asked for: see below
 	eq(M.cvars.GamePadCursorAutoEnable, "1", "to begin with the game's settings are left alone")
 	eq(M.cvars.GamePadCursorForTargeting, "1", "both of them")
 	eq(ns.db.cvarBackup.GamePadCursorAutoEnable, nil, "untouched: nothing to put back")
@@ -2315,6 +2316,84 @@ test("a player who switched the game's pointer off themselves keeps it off", fun
 	SlashCmdList.GAMEPADUNLOCKED("gamepointer off")
 	SlashCmdList.GAMEPADUNLOCKED("gamepointer on")
 	eq(M.cvars.GamePadCursorAutoEnable, "0", "off and on again here, it is still as they had it")
+end)
+
+-- A player's report on FreeControl 1.9.0: after Y had been used once, Esc turned the pointer on
+-- and off and no longer opened the game menu until a reload. These are FreeControl 1.9.1's tests.
+local function PressY()
+	M.Tap("PAD4")
+	M.Advance(0.02)
+end
+
+test("the Esc key and the Game menu job open the game menu after the mouse button has been used", function()
+	M.userBindings = { ESCAPE = "TOGGLEGAMEMENU" }
+	Load()
+	eq(Binding("PAD2"), "cmd:TOGGLEGAMEMENU", "B is the Game menu job")
+	for _, key in ipairs({ "ESCAPE", "PAD2" }) do
+		PressY()
+		eq(ns.Mouse:IsOut(), true, key .. ": Y brings the pointer out")
+		M.Tap(key)
+		eq(M.gameMenu, true, key .. " opens the menu with the pointer out")
+		eq(ns.Mouse:IsOut(), true, key .. ": which stays out")
+		M.Tap(key)
+		eq(M.gameMenu, false, key .. " closes it")
+		PressY()
+		eq(ns.Mouse:IsOut(), false, key .. ": Y puts the pointer away")
+		M.Tap(key)
+		eq(M.gameMenu, true, key .. " opens the menu with the pointer away")
+		eq(ns.Mouse:IsOut(), false, key .. ": and does not bring the pointer out in its place")
+		M.Tap(key)
+		eq(M.gameMenu, false, key .. " closes it again")
+	end
+end)
+
+test("with mouse mode on the game is told to leave windows and Esc alone, and gets its own setting back", function()
+	Load()
+	eq(M.cvars.GamePadCursorAutoEnable, "0", "the game is told not to bring the pointer out for them")
+	eq(ns.db.cvarBackup.GamePadCursorAutoEnable, "1", "the player's own value is kept")
+	eq(M.cvars.GamePadCursorForTargeting, "1", "aiming a spell at the ground is left to the game")
+	M.Tap("PADDUP")
+	M.WindowOpens()
+	eq(ns.Mouse:IsOut(), false, "a window that opens leaves the pointer to the mouse button")
+	M.printed = {}
+	SlashCmdList.GAMEPADUNLOCKED("status")
+	truthy(Printed("so that Esc opens the game menu%."), "status says what was done and why")
+	truthy(Printed("the Esc key would now: open the game menu%."), "and what Esc would do")
+	SlashCmdList.GAMEPADUNLOCKED("mouse off")
+	eq(M.cvars.GamePadCursorAutoEnable, "1", "mouse mode off: the game's rule is the game's again")
+	SlashCmdList.GAMEPADUNLOCKED("mouse on")
+	eq(M.cvars.GamePadCursorAutoEnable, "0", "and on again")
+	SlashCmdList.GAMEPADUNLOCKED("off")
+	eq(M.cvars.GamePadCursorAutoEnable, "1", "switched off: the game has its own value back")
+	SlashCmdList.GAMEPADUNLOCKED("on")
+	M.Fire("PLAYER_LOGOUT")
+	eq(M.cvars.GamePadCursorAutoEnable, "1", "and at logout")
+end)
+
+test("a player can have the game's rule for windows and Esc back, with what it does to Esc", function()
+	M.userBindings = { ESCAPE = "TOGGLEGAMEMENU" }
+	Load()
+	ns.Options.internal.Set("windowPointer", true)
+	M.Advance(0.1)
+	eq(M.cvars.GamePadCursorAutoEnable, "1", "the game has its own setting back")
+	M.Tap("PADDUP")
+	M.WindowOpens()
+	eq(ns.Mouse:IsOut(), true, "a window that opens brings the pointer out")
+	M.Tap("ESCAPE")
+	eq(ns.Mouse:IsOut(), false, "Esc puts the pointer away")
+	M.Tap("ESCAPE")
+	eq(ns.Mouse:IsOut(), true, "and brings it out again: what the player reported")
+	eq(M.gameMenu, false, "and never the game menu")
+	M.printed = {}
+	SlashCmdList.GAMEPADUNLOCKED("status")
+	truthy(Printed("the Esc key would now: put the pointer away, and not open the game menu%."), "status says so")
+	SlashCmdList.GAMEPADUNLOCKED("windowpointer off")
+	eq(M.cvars.GamePadCursorAutoEnable, "0", "switched off again")
+	M.Tap("ESCAPE")
+	eq(M.gameMenu, true, "Esc opens the game menu")
+	SlashCmdList.GAMEPADUNLOCKED("windowpointer on")
+	SlashCmdList.GAMEPADUNLOCKED("gamepointer off")
+	eq(M.cvars.GamePadCursorAutoEnable, "0", "the switch for the game's own pointer goes before it")
 end)
 
 ---------------------------------------------------------------------------

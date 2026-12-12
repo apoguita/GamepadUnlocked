@@ -76,6 +76,8 @@ local M = {
 	hasGamepadUI = true,
 	cursorControl = false, -- a stick has been told to steer the mouse pointer
 	freeLook = false,      -- the controller is steering the camera, which hides the pointer
+	padUsed = false,       -- a controller button has been pressed since login
+	gameMenu = false,      -- the game menu (the one the Esc key opens) is up
 	refuseCursor = 0,      -- how many more requests for the stick pointer the client ignores
 	pointerCalls = {},     -- what the addon asked of the pointer and the camera, in order
 	cursorOver = "interface", -- what the pointer is over while it is out: "interface" or "world"
@@ -855,6 +857,45 @@ function M.PointerVisible() return M.cursorControl and not M.freeLook end
 function M.GameShowsPointer() M.freeLook = false; M.cursorControl = true end
 function M.GameHidesPointer() M.cursorControl = false end
 
+-- Whether the game's own interface code may move the stick pointer by itself: it asks this before
+-- every such move. The console variable is the switch for it. What else the client goes by is not
+-- documented; here it says yes from the first press of a controller button on, for good, which is
+-- the harder case. (This and the two functions below are FreeControl 1.9.1's.)
+function CanAutoSetGamePadCursorControl(enable)
+	if M.cvars.GamePadCursorAutoEnable ~= "1" or not M.padUsed then return false end
+	return M.cursorControl ~= (enable and true or false)
+end
+
+-- A window opens: the first thing ShowUIPanel does (Blizzard_UIParentPanelManager).
+function M.WindowOpens()
+	if CanAutoSetGamePadCursorControl(true) then M.GameShowsPointer() end
+end
+
+-- What the Esc key and the Game menu command do: ToggleGameMenu (Blizzard_GameMenuEsc) runs the
+-- handlers registered for it in order, and opens the menu only if none of them took the press.
+function M.ToggleGameMenu()
+	local modifier = next(M.mods) ~= nil
+	if CanAutoSetGamePadCursorControl(true) and not modifier then
+		if M.target then M.target = nil else M.GameShowsPointer() end
+		return
+	end
+	if M.gameMenu then
+		M.gameMenu = false
+		if CanAutoSetGamePadCursorControl(false) then M.GameHidesPointer() end
+		return
+	end
+	if CanAutoSetGamePadCursorControl(false) and not modifier then
+		M.GameHidesPointer()
+		return
+	end
+	if M.target then
+		M.target = nil
+		return
+	end
+	M.gameMenu = true
+	if CanAutoSetGamePadCursorControl(true) then M.GameShowsPointer() end
+end
+
 -- What a key by that exact name does: an override binding if there is one, else the player's own.
 local function exactBinding(key)
 	local binding = M.bindings[key]
@@ -884,6 +925,7 @@ function M.KeyDown(key)
 	-- suggests it is not). Here the frame is told, which is the harder case for a page that waits
 	-- for a combination: it has to know a held button when it sees one.
 	local standIn = isModifierStandIn(key)
+	if key:find("^PAD") then M.padUsed = true end
 	if standIn then
 		if not M.cursorControl then M.freeLook = true end
 		M.mods[standIn] = key
@@ -925,6 +967,7 @@ function M.KeyDown(key)
 		M.Click(assert(M.frames[binding.target], "binding to unknown frame " .. binding.target), binding.button or "LeftButton", true)
 	else
 		M.commands[#M.commands + 1] = { binding.target, "down" }
+		if binding.target == "TOGGLEGAMEMENU" then M.ToggleGameMenu() end
 		-- The game's own commands are run by the game: the ones for the stance bar change stance.
 		local form = tonumber(binding.target:match("^SHAPESHIFTBUTTON(%d+)$"))
 		if form then

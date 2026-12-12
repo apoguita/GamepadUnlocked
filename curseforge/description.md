@@ -199,7 +199,7 @@ Some things still want a mouse: a vendor, your bags, dragging a spell onto the b
 
 ## What it changes in your game
 
-While it is active, Gamepad Unlocked sets a few game settings and **puts your own values back** at logout or when you switch it off: controller input is turned on (this is not Gamepad UI mode); the Interact key picks nearby things with the Gamepad UI's reach; the triggers and bumpers it uses stop standing in for Shift and Ctrl; the pointer's click buttons are set to the ones you chose; and, only if you ask, the game stops bringing its pointer out by itself and picks only enemies in front of you. Buttons are bound with override bindings, on top of your saved key bindings, without changing them.
+While it is active, Gamepad Unlocked sets a few game settings and **puts your own values back** at logout or when you switch it off: controller input is turned on (this is not Gamepad UI mode); the Interact key picks nearby things with the Gamepad UI's reach; the triggers and bumpers it uses stop standing in for Shift and Ctrl; the pointer's click buttons are set to the ones you chose; while mouse mode is on, opening a window or pressing Esc no longer brings the game's pointer out, so Esc opens the game menu; and, only if you ask, the game stops bringing its pointer out at all and picks only enemies in front of you. Buttons are bound with override bindings, on top of your saved key bindings, without changing them.
 
 ## Good to know
 

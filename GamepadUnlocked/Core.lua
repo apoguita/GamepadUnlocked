@@ -84,6 +84,7 @@ local PROFILE = {
 	frontTargeting = false, -- the enemy the game picks for you has to be in front of you
 	mouseMode = true,      -- the mouse pointer job works; off, a button with it is an action slot
 	gamePointer = true,    -- the game may bring its own mouse pointer out (a window opens, a spell is aimed)
+	windowPointer = false, -- with mouse mode on: windows and the Esc key bring the pointer out (the game's rule); off, Esc opens the game menu
 	mouseScroll = true,    -- while the pointer is out the two modifiers are the mouse wheel (Mouse.lua)
 	clickLeft = "PADLSTICK",
 	clickRight = "PADRSTICK",
@@ -461,6 +462,7 @@ ns.SETTINGS = {
 	{ key = "rollTooltip", label = "Tooltip of an item being rolled for", values = ON_OFF, combat = true },
 	{ key = "mouseMode", label = "Mouse mode", values = ON_OFF },
 	{ key = "gamePointer", label = "The game may bring the pointer out", values = ON_OFF },
+	{ key = "windowPointer", label = "Windows and the Esc key bring the pointer out", values = ON_OFF },
 	{ key = "mouseScroll", label = "The modifiers are the mouse wheel", values = ON_OFF },
 	{ key = "cursorSpeed", label = "Pointer speed", values = { { 0.5, "50%" }, { 1, "100%" }, { 1.5, "150%" }, { 2, "200%" } } },
 	{ key = "wheelStick", label = "Wheels: picked with", values = { { "right", "Right stick" }, { "left", "Left stick" } } },

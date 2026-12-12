@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **Fixed: Esc opens the game menu again.** Once the mouse pointer button had been used, Esc (and
+  the *Game menu* job) could turn the pointer on and off instead of opening the menu, until a
+  reload. The fix is from FreeControl 1.9.1, by Sky Truax.
+- With Mouse mode on, a window that opens no longer brings the pointer out by itself: press your
+  pointer button. To have that back, Esc included, turn on *Windows and the Esc key bring the
+  pointer out* (Settings, Mouse), or type `/gpu windowpointer on`.
+
 ## 1.0.0
 
 The first release of Gamepad Unlocked: a controller cross hotbar for the normal interface, forked

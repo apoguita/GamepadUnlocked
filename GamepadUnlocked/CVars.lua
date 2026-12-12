@@ -114,7 +114,20 @@ local MANAGED = {
 	-- is cast on the ground. A player with a real mouse beside the controller can switch that off
 	-- (the Mouse mode page); with Gamepad Unlocked's own mouse button off as well, nothing takes the
 	-- pointer from the mouse.
-	{ "GamePadCursorAutoEnable", function(db) return not db.gamePointer and "0" or nil end },
+	--
+	-- The first of the two variables is one rule for two things in the game's own code. Where a
+	-- window may bring the pointer out, the Esc key brings it out as well and puts it away on the
+	-- next press, and never opens the game menu (the handlers in Blizzard_Game/Shared/Game.lua,
+	-- which ask CanAutoSetGamePadCursorControl first). That is the game's way to the pointer for
+	-- a controller with no button for it. Mouse mode is such a button, so while it is on the rule
+	-- is switched off, unless the player asks for it back (the windowPointer setting). With mouse
+	-- mode off it is left as the game has it. The fix is FreeControl 1.9.1's.
+	{ "GamePadCursorAutoEnable", function(db)
+		if not db.gamePointer or (ns.Mouse:IsEnabled() and not db.windowPointer) then
+			return "0"
+		end
+		return nil
+	end },
 	{ "GamePadCursorForTargeting", function(db) return not db.gamePointer and "0" or nil end },
 	{ "GamePadCursorSpeedStart", PointerSpeed("GamePadCursorSpeedStart") },
 	{ "GamePadCursorSpeedAccel", PointerSpeed("GamePadCursorSpeedAccel") },

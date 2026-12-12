@@ -173,6 +173,12 @@ Everything is organized the way the game's own controller bars are: **Profile â€
   the right one. Press Y again and the pointer goes away; the game also puts it away when you
   jump. The job *Mouse pointer on / off* can go on any button. Switch *Mouse mode* off and such a
   button is an ordinary action slot.
+- **Esc and the game menu:** the game has one rule for two things: where a window that opens may
+  bring its stick pointer out, the Esc key brings the pointer out and puts it away too, and no
+  longer opens the game menu. With mouse mode on you have a button for the pointer, so Gamepad
+  Unlocked switches that rule off: Esc and the *Game menu* job open the menu, and a window that
+  opens leaves the pointer to you. To have the rule back, tick *Windows and the Esc key bring the
+  pointer out* (`/gpu windowpointer on`).
 - **Playing with a real mouse as well:** untick *The game may bring the pointer out*
   (`/gpu gamepointer off`), and *Mouse mode* with it, and nothing on the controller takes the
   pointer.
@@ -261,6 +267,7 @@ bars' eight), *Mouse* and *Help* (the status report, a cooldown trace, the tips 
 | `/gpu key 5 PADLSHOULDER` | Use another button or key for one of the eight buttons of the bars (1-4 D-pad left/up/right/down, 5-8 face left/top/right/bottom), for Steam Input layouts that send keys. |
 | `/gpu mouse` | Bring the mouse pointer out or put it away. `/gpu mouse off` switches mouse mode off. |
 | `/gpu gamepointer off` | Stop the game bringing its mouse pointer out by itself. |
+| `/gpu windowpointer on` | With mouse mode on: windows that open, and the Esc key, bring the mouse pointer out; Esc then no longer opens the game menu. |
 | `/gpu front on` | Have the game pick only enemies in front of you, as Gamepad UI mode does. |
 | `/gpu click left PADLSHOULDER` | Use another button as the left or right click while the pointer is out (`game`: the game's own setting). |
 | `/gpu pointer 150` | How fast the stick moves the mouse pointer, in percent (50 to 300). |
@@ -284,7 +291,8 @@ when you switch it off:
 | `GamePadEmulateShift` / `Ctrl` / `Alt` | Set to `none` where one of them names a button Gamepad Unlocked binds (by default LT is Shift and LB Ctrl). |
 | `GamePadCursorLeftClick`, `GamePadCursorRightClick` | The two buttons that click while the mouse pointer is out: the stick clicks unless you choose others. Set with mouse mode switched off as well, for the pointer the game brings out by itself. |
 | `GamePadCursorCentering = 0` | With it on, the game pins the mouse pointer to the middle of the screen. It is off unless something turned it on. |
-| `GamePadCursorAutoEnable = 0`, `GamePadCursorForTargeting = 0` | Only when you untick *The game may bring the pointer out*: the game then leaves its stick pointer away when a window opens and when a spell is aimed at the ground. |
+| `GamePadCursorAutoEnable = 0` | While mouse mode is on, unless you tick *Windows and the Esc key bring the pointer out*: a window that opens leaves the pointer away, and Esc opens the game menu. Also when you untick *The game may bring the pointer out*. |
+| `GamePadCursorForTargeting = 0` | Only when you untick *The game may bring the pointer out*: the game then leaves its stick pointer away when a spell is aimed at the ground. |
 | `GamePadCursorSpeedStart`, `...Accel`, `...Max` | Only when you change the pointer speed: all three are scaled together from your own values. |
 | `SoftTargetInteract = 3` | The Interact command picks nearby things by itself (Options > Controls > Enable Interact Key). |
 | `SoftTargetInteractArc = 1`, `SoftTargetInteractRange = 20`, `SoftTargetIconGameObject = 1` | The reach Gamepad UI mode uses for Interact. |

@@ -193,6 +193,8 @@ local function MouseNote()
 		or "No button brings the mouse pointer out. Give a button the job \"Mouse pointer on / off\" on the bars' tabs."
 	if not ns.db.gamePointer then
 		how = how .. " The game is told not to bring the pointer out by itself."
+	elseif ns.db.windowPointer then
+		how = how .. " A window that opens brings it out as well, and so does the Esc key, which no longer opens the game menu then."
 	end
 	return how .. " While the pointer is out, the right stick moves it and the two buttons below click."
 end
@@ -392,6 +394,7 @@ local HELP = {
 	"/gpu pager on | off - show or hide the page selector under the RT + LT bar",
 	"/gpu mouse - bring the controller's mouse pointer out or put it away (on | off: mouse mode itself; off makes its button an action slot)",
 	"/gpu gamepointer on | off - whether the game may bring the mouse pointer out by itself (off: for playing with a real mouse)",
+	"/gpu windowpointer on | off - with mouse mode on: whether a window that opens, and the Esc key, bring the mouse pointer out (off: Esc opens the game menu)",
 	"/gpu front on | off - have the game pick only enemies in front of you, as Gamepad UI mode does",
 	"/gpu click left | right <BUTTON> - the button that clicks while the mouse pointer is out (game = leave it to the game)",
 	"/gpu pointer <50-300> - how fast the stick moves the mouse pointer, in percent",
@@ -481,6 +484,8 @@ SlashCmdList.GAMEPADUNLOCKED = function(message)
 		if not ok and why then ns.Print(why) end
 	elseif command == "gamepointer" and ns.IsOneOf(first, "on", "off") then
 		Set("gamePointer", first == "on")
+	elseif command == "windowpointer" and ns.IsOneOf(first, "on", "off") then
+		Set("windowPointer", first == "on")
 	elseif command == "front" and ns.IsOneOf(first, "on", "off") then
 		Set("frontTargeting", first == "on")
 	elseif command == "numbers" and ns.IsOneOf(first, "on", "off") then

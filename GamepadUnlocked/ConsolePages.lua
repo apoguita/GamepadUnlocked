@@ -189,7 +189,8 @@ C:AddTab({ key = "settings", label = "Settings", sections = {
 	{ key = "mouse", label = "Mouse", tip = "A mouse pointer the right stick steers, for the windows that want one, and what the buttons do while it is out.", rows = function(b)
 		b.info(O.MouseNote)
 		Check(b, "Mouse mode", O.MouseModeTip, "mouseMode", ns.SetMouseMode)
-		Check(b, "The game may bring the pointer out", "The game brings its stick pointer out by itself: when a window opens, and to aim a spell cast on the ground. Turn this off to stop that while Gamepad Unlocked is active.", "gamePointer")
+		Check(b, "The game may bring the pointer out", "The game brings its stick pointer out by itself: to aim a spell cast on the ground, and when a window opens (with Mouse mode on, only if the setting below is on too). Turn this off to stop both while Gamepad Unlocked is active.", "gamePointer")
+		Check(b, "Windows and the Esc key bring the pointer out", "For when Mouse mode is on. The game has one rule for both: where a window that opens brings the pointer out, Esc does too, and no longer opens the game menu; neither does the Game menu job. Off, Esc opens the game menu and the pointer is left to your own button.", "windowPointer")
 		Slider(b, "Pointer speed", "How fast the right stick moves the pointer. 100% is the game's own speed.", "cursorSpeed", 0.5, 3, 0.25)
 		Choice(b, { id = "clickLeft", label = "Left click", tip = "The left mouse button while the pointer is out. Pick a button you can hold while your right thumb steers, such as a stick click or a bumper, to drag spells and items.",
 			choices = O.ClickChoices, get = function() return ns.db.clickLeft end, set = function(v) O.SetClick(1, v) end })
