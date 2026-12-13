@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.0.5
+
+- **New: the mailbox on the controller.** The D-pad moves a highlight over the mails, A opens one,
+  X takes what is in it and Y is *Open All*. Left and right turn the page, LB and RB go between
+  Inbox and Send Mail. In a letter A takes one thing, X everything, and Y replies. A strip under the
+  window says what each button does.
+- **Writing a mail**: A on a field brings up the chat keyboard (with names to pick from for *To*),
+  X shows what in your bags can be mailed, A attaches it, and Y sends. Money and C.O.D. too.
+- The game's questions about a mail (delete it, pay for it) are answered with the D-pad and A, and
+  start on *No*. Only its warning about money or items for someone you do not know has to be
+  clicked: the mouse pointer comes out for it when Mouse mode is on.
+- It goes with *Controller in quest, flight and mail windows* (Settings, General), or
+  `/gpu menus off`. Not in a fight.
+
 ## 1.0.4
 
 - **Fixed:** the game's tip "Assign an Interact Key binding under Control options" no longer comes

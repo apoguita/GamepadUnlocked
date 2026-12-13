@@ -79,7 +79,7 @@ local PROFILE = {
 	manageGamepad = true,  -- turn controller input (GamePadEnable) on while Gamepad Unlocked is active
 	softInteract = true,   -- make the Interact command pick nearby loot, NPCs and objects by itself
 	interactReach = true,  -- use the Gamepad UI's wider interact arc and range
-	menuNav = true,        -- the D-pad, A and B work the quest and flight master windows (Menus.lua)
+	menuNav = true,        -- the D-pad, A and B work the quest, flight master and mail windows (Menus.lua)
 	rollTooltip = true,    -- an item being rolled for shows its tooltip (Bindings.lua: ShowRollTooltip)
 	frontTargeting = false, -- the enemy the game picks for you has to be in front of you
 	mouseMode = true,      -- the mouse pointer job works; off, a button with it is an action slot
@@ -458,7 +458,7 @@ ns.SETTINGS = {
 	{ key = "softInteract", label = "Interact finds things by itself", values = ON_OFF },
 	{ key = "interactReach", label = "Gamepad UI interact reach", values = ON_OFF },
 	{ key = "frontTargeting", label = "Gamepad UI enemy targeting", values = ON_OFF },
-	{ key = "menuNav", label = "Controller in quest and flight windows", values = ON_OFF },
+	{ key = "menuNav", label = "Controller in quest, flight and mail windows", values = ON_OFF },
 	{ key = "rollTooltip", label = "Tooltip of an item being rolled for", values = ON_OFF, combat = true },
 	{ key = "mouseMode", label = "Mouse mode", values = ON_OFF },
 	{ key = "gamePointer", label = "The game may bring the pointer out", values = ON_OFF },

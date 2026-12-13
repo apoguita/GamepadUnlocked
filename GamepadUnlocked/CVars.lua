@@ -38,6 +38,10 @@ local function IsOurKey(button)
 	if ns.Console and ns.Console:HoldsKey(button) then
 		return true
 	end
+	-- The mail window's LB and RB (Menus.lua)
+	if ns.Menus and ns.Menus:HoldsKey(button) then
+		return true
+	end
 	for side = 1, 2 do
 		local key = ns.Mouse:GetManagedKey(side)
 		if key and key:upper() == button then

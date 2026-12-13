@@ -827,6 +827,351 @@ test("the D-pad picks where to fly on the flight master's map, and A flies there
 	for index = 1, #places do _G["TaxiButton" .. index] = nil end
 end)
 
+-- The game's mail window, as far as Mail.lua works it: its frames by name, and the few things the
+-- game's own code does when they are pressed (Blizzard_MailFrame/MailFrame.lua). `mails` is the
+-- inbox: { money =, cod =, items = }. What was asked of the game is kept in the table returned.
+local function Mailbox(mails)
+	local box = { looted = {}, log = {}, sent = {}, attached = {}, bags = {} }
+	local function Log(what) return function() box.log[#box.log + 1] = what end end
+	local function On(button, fn)
+		button.Click = function(self, mouse) self.clicked = self.clicked + 1; fn(self, mouse) end
+		return button
+	end
+	local function Field(name, parent, x, y)
+		local field = FakeButton(name, parent, x, y)
+		field.__kind = "EditBox"
+		-- An edit box answers "" when it is empty, where a font string answers nil
+		function field:GetText() return self.__text or "" end
+		return field
+	end
+	HideUIPanel = function(frame) frame:Hide() end
+	strtrim = strtrim or function(text) return (text:gsub("^%s+", ""):gsub("%s+$", "")) end
+	ATTACHMENTS_MAX_SEND = 12
+	MailFrame = CreateFrame("Frame", "MailFrame")
+	MailFrame:Hide()
+	InboxFrame = CreateFrame("Frame", "InboxFrame", MailFrame)
+	SendMailFrame = CreateFrame("Frame", "SendMailFrame", MailFrame)
+	SendMailFrame:Hide()
+	OpenMailFrame = CreateFrame("Frame", "OpenMailFrame")
+	OpenMailFrame:Hide()
+
+	-- The inbox: a page of it
+	InboxFrame.pageNum = 1
+	InboxFrame.PrevPageButton = On(FakeButton("TestPrev", InboxFrame, 30, 100), function() InboxFrame.pageNum = 1; box:Update() end)
+	InboxFrame.NextPageButton = On(FakeButton("TestNext", InboxFrame, 300, 100), function() InboxFrame.pageNum = 2; box:Update() end)
+	InboxFrame.OpenAllMail = On(FakeButton("OpenAllMail", InboxFrame, 160, 90), Log("open all"))
+	for row = 1, 7 do
+		_G["MailItem" .. row] = CreateFrame("Frame", "MailItem" .. row, InboxFrame)
+		_G["MailItem" .. row .. "Button"] = On(FakeButton("MailItem" .. row .. "Button", _G["MailItem" .. row], 40, 500 - row * 45), function(self)
+			InboxFrame.openMailID = self.index
+			box:Update()
+			OpenMailFrame:Show()
+		end)
+	end
+	GetInboxHeaderInfo = function(index)
+		local mail = mails[index]
+		return nil, nil, "Thrall", "Hello", mail.money or 0, mail.cod or 0, 30, mail.items
+	end
+	AutoLootMailItem = function(index) box.looted[#box.looted + 1] = index end
+
+	-- A letter
+	OpenMailScrollFrame = CreateFrame("Frame", "OpenMailScrollFrame", OpenMailFrame)
+	OpenMailLetterButton = FakeButton("OpenMailLetterButton", OpenMailFrame, 500, 150)
+	OpenMailMoneyButton = FakeButton("OpenMailMoneyButton", OpenMailFrame, 500, 150)
+	OpenMailFrame.OpenMailAttachments = {}
+	for slot = 1, 3 do
+		OpenMailFrame.OpenMailAttachments[slot] = On(FakeButton("OpenMailAttachmentButton" .. slot, OpenMailFrame, 500 + slot * 40, 150), function(self)
+			box.log[#box.log + 1] = "take " .. slot
+			self:Hide()
+		end)
+	end
+	OpenMailReplyButton = On(FakeButton("OpenMailReplyButton", OpenMailFrame, 500, 100), function()
+		SendMailNameEditBox:SetText("Thrall")
+		SendMailSubjectEditBox:SetText("RE: Hello")
+		box:Tab(2)
+	end)
+	OpenMailDeleteButton = On(FakeButton("OpenMailDeleteButton", OpenMailFrame, 580, 100), Log("delete"))
+	OpenMailCancelButton = On(FakeButton("OpenMailCancelButton", OpenMailFrame, 660, 100), function() OpenMailFrame:Hide() end)
+
+	-- A new mail
+	SendMailNameEditBox = Field("SendMailNameEditBox", SendMailFrame, 150, 480)
+	SendMailSubjectEditBox = Field("SendMailSubjectEditBox", SendMailFrame, 190, 455)
+	SendMailScrollFrame = CreateFrame("Frame", "SendMailScrollFrame", SendMailFrame)
+	SendMailScrollFrame.__center = { 160, 350 }
+	SendMailBodyEditBox = Field("SendMailBodyEditBox", SendMailScrollFrame, 160, 350)
+	SendMailFrame.SendMailAttachments = {}
+	for slot = 1, 12 do
+		local button = On(FakeButton("SendMailAttachment" .. slot, SendMailFrame, 20 + ((slot - 1) % 7) * 45, slot < 8 and 220 or 180), function(_, mouse)
+			if mouse == "RightButton" then box.attached[slot] = nil end
+		end)
+		function button:GetID() return slot end
+		SendMailFrame.SendMailAttachments[slot] = button
+		if slot > 7 then button:Hide() end
+	end
+	for index, coin in ipairs({ "Gold", "Silver", "Copper" }) do
+		_G["SendMailMoney" .. coin] = Field("SendMailMoney" .. coin, SendMailFrame, index * 50, 120)
+	end
+	SendMailSendMoneyButton = FakeButton("SendMailSendMoneyButton", SendMailFrame, 220, 125)
+	SendMailCODButton = FakeButton("SendMailCODButton", SendMailFrame, 220, 110)
+	SendMailMailButton = On(FakeButton("SendMailMailButton", SendMailFrame, 200, 80), function()
+		box.sent[#box.sent + 1] = { SendMailNameEditBox:GetText(), SendMailSubjectEditBox:GetText(), SendMailBodyEditBox:GetText(), SendMailMoneyGold:GetText() }
+	end)
+	function SendMailMailButton:IsEnabled()
+		return SendMailNameEditBox:GetText() ~= "" and SendMailSubjectEditBox:GetText() ~= ""
+	end
+	SendMailCancelButton = FakeButton("SendMailCancelButton", SendMailFrame, 280, 80)
+	HasSendMailItem = function(slot) return box.attached[slot] ~= nil end
+
+	-- The bags: { [slot] = { name =, isBound =, isLocked = } } in the backpack
+	C_Container = {
+		GetContainerNumSlots = function(bag) return bag == 0 and 16 or 0 end,
+		GetContainerItemInfo = function(bag, slot)
+			local item = box.bags[slot]
+			return item and { iconFileID = slot, stackCount = item.count or 1, isLocked = item.isLocked, isBound = item.isBound, quality = 1, hyperlink = item.name }
+		end,
+		PickupContainerItem = function(_, slot) box.cursor = box.bags[slot] end,
+	}
+	ClickSendMailItemButton = function()
+		if box.cursor and not box.cursor.refused then
+			for slot = 1, 12 do
+				if not box.attached[slot] then
+					box.attached[slot] = box.cursor.name
+					box.cursor.isLocked = true
+					box.cursor = nil
+					return
+				end
+			end
+		end
+	end
+	CursorHasItem = function() return box.cursor ~= nil end
+	local clear = ClearCursor
+	ClearCursor = function() box.cursor = nil; clear() end
+	GameTooltip.SetBagItem = function(self, bag, slot) self.lines = { "bag item " .. slot } end
+
+	function box:Tab(index)
+		InboxFrame:SetShown(index == 1)
+		SendMailFrame:SetShown(index == 2)
+		MailFrameTab1:SetEnabled(index ~= 1)
+		MailFrameTab2:SetEnabled(index ~= 2)
+	end
+	MailFrameTab1 = On(FakeButton("MailFrameTab1", MailFrame, 50, 20), function() box:Tab(1) end)
+	MailFrameTab2 = On(FakeButton("MailFrameTab2", MailFrame, 120, 20), function() box:Tab(2) end)
+	function box:Update()
+		for row = 1, 7 do
+			local button = _G["MailItem" .. row .. "Button"]
+			button.index = (InboxFrame.pageNum - 1) * 7 + row
+			button:SetShown(mails[button.index] ~= nil)
+		end
+		InboxFrame.PrevPageButton:SetEnabled(InboxFrame.pageNum > 1)
+		InboxFrame.NextPageButton:SetEnabled(#mails > InboxFrame.pageNum * 7)
+		if mails[InboxFrame.openMailID] then
+			local mail = mails[InboxFrame.openMailID]
+			OpenMailLetterButton:Hide()
+			OpenMailMoneyButton:SetShown((mail.money or 0) > 0)
+			for slot, button in ipairs(OpenMailFrame.OpenMailAttachments) do
+				button:SetShown(slot <= (mail.items or 0))
+			end
+		end
+	end
+	box:Tab(1)
+	box:Update()
+	Load()
+	return box
+end
+
+-- Types on the chat keyboard, as far as the mail window is concerned, and presses Y.
+local function Fill(text)
+	truthy(ns.Chat:IsOpen(), "the keyboard is up for the field")
+	ns.Chat:SetText(text)
+	M.Tap("PAD4")
+	eq(ns.Chat:IsOpen() and true or false, false, "Y keeps it and puts the keyboard away")
+end
+
+test("the mailbox: the D-pad goes over the mails, A opens, X takes, Y opens all, left and right turn the page", function()
+	local box = Mailbox({ { money = 5 }, { items = 2 }, { cod = 100, items = 1 }, {}, {}, {}, {}, { items = 1 } })
+	local menus = ns.Menus
+	MailFrame:Show()
+	truthy(menus:IsActive(), "the mailbox has the controller")
+	eq(menus.focus, MailItem1Button, "the highlight starts on the first mail")
+	eq(Binding("PAD3"), "click:GamepadUnlockedMenuPadPAD3", "X is the window's")
+	eq(Binding("PADRSHOULDER"), "click:GamepadUnlockedMenuPadPADRSHOULDER", "and RB")
+	truthy(menus:HoldsKey("PADLSHOULDER"), "LB is not to be held as Ctrl meanwhile")
+	truthy(M.frames.GamepadUnlockedMenuHints:IsShown(), "a strip says what the buttons do")
+	M.Tap("PAD3")
+	eq(box.looted[1], 1, "X takes the money of the first")
+	M.Tap("PADDDOWN")
+	M.Tap("PAD3")
+	eq(box.looted[2], 2, "and what is in the second")
+	M.Tap("PADDDOWN")
+	M.Tap("PAD3")
+	eq(#box.looted, 2, "one that has to be paid for is not taken")
+	eq(#M.errors, 1, "which is said")
+	M.Tap("PADDRIGHT")
+	eq(InboxFrame.pageNum, 2, "right: the next page")
+	eq(menus.focus, MailItem1Button, "which has one mail")
+	M.Tap("PADDDOWN")
+	eq(menus.focus, InboxFrame.OpenAllMail, "below the last mail comes Open All")
+	M.Tap("PADDLEFT")
+	eq(menus.focus, InboxFrame.PrevPageButton, "with the page before to its left")
+	M.Tap("PAD1")
+	eq(InboxFrame.pageNum, 1, "which A turns to")
+	M.Tap("PAD4")
+	eq(box.log[1], "open all", "Y opens all")
+	M.Tap("PAD2")
+	eq(MailFrame:IsShown(), false, "B closes the mailbox")
+	eq(menus:IsActive(), false, "and the controller is given back")
+	eq(M.frames.GamepadUnlockedMenuHints:IsShown(), false, "with the strip gone")
+	eq(Binding("PAD3"), "cmd:INTERACTTARGET", "X is Interact again")
+	eq(#ns.GetProblems(), 0, "no errors")
+end)
+
+test("a letter: A takes one thing, X all, Delete has to be gone to, B goes back to the same mail", function()
+	local box = Mailbox({ {}, { items = 2 } })
+	local menus = ns.Menus
+	MailFrame:Show()
+	M.Tap("PADDDOWN")
+	M.Tap("PAD1")
+	local things = OpenMailFrame.OpenMailAttachments
+	eq(menus.focus, things[1], "the letter opens with the highlight on the first thing in it")
+	M.Tap("PAD3")
+	eq(box.looted[1], 2, "X takes everything in this letter")
+	M.Tap("PAD1")
+	eq(box.log[1], "take 1", "A takes the one")
+	eq(menus.focus, things[2], "and the highlight goes to what is left")
+	M.Tap("PAD1")
+	eq(menus.focus, OpenMailCancelButton, "with nothing left, to Close, never to Delete")
+	M.Tap("PADDLEFT")
+	eq(menus.focus, OpenMailDeleteButton, "Delete is one to the left")
+	M.popups.DELETE_MAIL = { which = "DELETE_MAIL" }
+	local yes, no = FakeButton("TestYes", nil, 300, 300), FakeButton("TestNo", nil, 400, 300)
+	function M.popups.DELETE_MAIL:GetButton(index) return index == 1 and yes or no end
+	M.Advance(0.2)
+	eq(menus.focus, no, "the game asks: the highlight starts on No")
+	M.Tap("PADDLEFT")
+	eq(menus.focus, yes, "Yes is beside it")
+	M.Tap("PAD2")
+	eq(M.popupAnswers[1].button, 2, "B answers No")
+	eq(OpenMailFrame:IsShown(), true, "and leaves the letter open")
+	M.Tap("PAD2")
+	eq(OpenMailFrame:IsShown(), false, "B again closes it")
+	truthy(MailFrame:IsShown(), "but not the mailbox")
+	eq(menus.focus, MailItem2Button, "with the highlight on the mail it was")
+	M.Ask("PARTY_INVITE")
+	M.Advance(0.2)
+	eq(menus.focus, MailItem2Button, "a question that is not the mailbox's is left alone")
+	eq(#ns.GetProblems(), 0, "no errors")
+end)
+
+test("a new mail: the fields are written with the chat keyboard, items come from the bags, Y sends", function()
+	local box = Mailbox({ {} })
+	local menus = ns.Menus
+	box.bags = { { name = "Linen" }, { name = "Hearthstone", isBound = true }, { name = "Wool" }, { name = "Quest thing", refused = true } }
+	MailFrame:Show()
+	M.Tap("PADRSHOULDER")
+	truthy(SendMailFrame:IsShown(), "RB: Send Mail")
+	eq(menus.focus, SendMailNameEditBox, "the highlight is on To")
+	M.Tap("PAD4")
+	eq(#box.sent, 0, "nothing to send yet")
+	M.Tap("PAD1")
+	eq(menus:IsActive(), false, "the keyboard has the controller")
+	Fill("Jaina")
+	eq(SendMailNameEditBox:GetText(), "Jaina", "the name is in the field")
+	eq(menus.focus, SendMailSubjectEditBox, "and the highlight goes on to the subject")
+	M.Tap("PAD1")
+	Fill("Cloth")
+	eq(menus.focus, SendMailScrollFrame, "then to the message")
+	M.Tap("PAD1")
+	ns.Chat:SetText("not this")
+	eq(SendMailBodyEditBox:GetText(), "not this", "the field follows what is typed")
+	M.Tap("PAD2")
+	eq(SendMailBodyEditBox:GetText(), "", "B puts back what was there")
+	eq(menus.focus, SendMailScrollFrame, "and the highlight is where it was")
+
+	M.Tap("PAD3")
+	local bags = M.frames.GamepadUnlockedMailBags
+	truthy(bags:IsShown(), "X: what can be mailed")
+	eq(bags.shown, 3, "without what is bound")
+	M.Tap("PAD1")
+	eq(box.attached[1], "Linen", "A attaches the first")
+	eq(menus.focus, bags.cells[1], "what was after it moves up under the highlight")
+	M.Tap("PAD1")
+	eq(box.attached[2], "Wool", "which the next A attaches")
+	M.Tap("PAD1")
+	M.Advance(0.1)
+	eq(box.attached[3], nil, "one the game refuses is not attached")
+	eq(box.cursor, nil, "and does not stay on the cursor")
+	M.Tap("PAD2")
+	eq(bags:IsShown(), false, "B puts the bags away")
+	truthy(SendMailFrame:IsShown(), "and nothing else")
+
+	M.Tap("PADDDOWN")
+	M.Tap("PADDLEFT") M.Tap("PADDLEFT") M.Tap("PADDLEFT") M.Tap("PADDLEFT")
+	eq(menus.focus, SendMailAttachment1, "below the message are the attachments")
+	M.Tap("PAD1")
+	eq(box.attached[1], nil, "A on one takes it off")
+	M.Tap("PADDDOWN")
+	eq(menus.focus, SendMailMoneyGold, "below them the money")
+	M.Tap("PAD1")
+	eq(ns.Chat.state.layer, "symbols", "with the keyboard on its digits")
+	Fill("12a")
+	eq(SendMailMoneyGold:GetText(), "12", "of which only digits are kept")
+	M.Tap("PADDDOWN")
+	eq(menus.focus, SendMailMailButton, "then Send")
+	M.Tap("PAD2")
+	truthy(MailFrame:IsShown() and InboxFrame:IsShown(), "B goes back to the inbox")
+	M.Tap("PADRSHOULDER")
+	eq(SendMailNameEditBox:GetText(), "Jaina", "and nothing written is lost")
+	M.Tap("PAD4")
+	eq(table.concat(box.sent[1], "|"), "Jaina|Cloth||12", "Y sends")
+	eq(#ns.GetProblems(), 0, "no errors")
+end)
+
+test("a mail's name: people are suggested, and picking one is the whole answer", function()
+	Mailbox({ {} })
+	AUTOCOMPLETE_LIST = { MAIL = { include = 1, exclude = 0 } }
+	C_AutoComplete = { GetAutoCompleteResults = function(text)
+		return text == "Ja" and { { name = "Jaina" }, { name = "Jammal" } } or {}
+	end }
+	MailFrame:Show()
+	M.Tap("PADRSHOULDER")
+	M.Tap("PAD1")
+	ns.Chat:SetText("Ja")
+	eq(ns.Chat.state.suggestions[1], "Jaina", "the game's own suggestions")
+	ns.Chat:AcceptSuggestion(1)
+	eq(ns.Chat:IsOpen() and true or false, false, "picked: the keyboard is done")
+	eq(SendMailNameEditBox:GetText(), "Jaina", "and the name is in the field")
+	M.Tap("PADDUP")
+	M.Tap("PAD1")
+	MailFrame:Hide()
+	eq(ns.Chat:IsOpen() and true or false, false, "walking off from the mailbox puts the keyboard away")
+	eq(ns.Menus:IsActive(), false, "and the bar has its buttons")
+	eq(#ns.GetProblems(), 0, "no errors")
+end)
+
+test("a reply starts in the text, and what only a click can confirm is left to the mouse pointer", function()
+	local box = Mailbox({ {} })
+	local menus = ns.Menus
+	MailFrame:Show()
+	M.Tap("PAD1")
+	eq(menus.focus, OpenMailCancelButton, "a letter with nothing in it: the highlight is on Close")
+	M.Tap("PAD4")
+	eq(menus.focus, SendMailScrollFrame, "Y replies, with name and subject there: on to the text")
+	M.Tap("PAD4")
+	eq(box.sent[1][1], "Thrall", "Y sends")
+	M.Fire("SECURE_TRANSFER_CONFIRM_SEND_MAIL")
+	eq(menus:IsActive(), false, "the game asks in its closed window: the controller is the bar's")
+	truthy(ns.Mouse:IsOut(), "with the pointer out")
+	M.Advance(0.2)
+	M.Fire("MAIL_SEND_SUCCESS")
+	truthy(menus:IsActive(), "answered: the mailbox has it again")
+	eq(ns.Mouse:IsOut(), false, "and the pointer is put away")
+	M.EnterCombat()
+	eq(menus:IsActive(), false, "a fight: the controller is the bar's")
+	M.LeaveCombat()
+	truthy(menus:IsActive(), "and the mailbox's after it")
+	eq(#ns.GetProblems(), 0, "no errors")
+end)
+
 test("the Interact button shows what a press would do: attack, or the game's picture for the thing in reach", function()
 	local drawn = {} -- [unit] = the picture the game has for it
 	SetUnitCursorTexture = function(texture, unit)

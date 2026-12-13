@@ -384,6 +384,11 @@ function Frame:GetPushedTexture() return self.__pushed end
 function Frame:SetHighlightTexture(texture, mode) self.__highlight = noteTexture(texture) end
 function Frame:SetCheckedTexture(texture) self.__checkedTexture = NewRegion("Texture"); self.__checkedTexture.texture = noteTexture(texture) end
 function Frame:GetCheckedTexture() return self.__checkedTexture end
+-- A button clicked from code: its OnClick runs, as for a real click, unless it is switched off.
+function Frame:Click(button)
+	local fn = self.__scripts.OnClick
+	if fn and self.__enabled ~= false then fn(self, button or "LeftButton", false) end
+end
 function Frame:SetChecked(checked) self.__checked = checked and true or false end
 function Frame:GetChecked() return self.__checked end
 function Frame:SetButtonState(state) self.__state = state end

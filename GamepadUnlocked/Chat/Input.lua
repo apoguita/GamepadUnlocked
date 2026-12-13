@@ -399,7 +399,7 @@ end
 -- bumpers, which the bar does not bind.
 function CK:SyncInput()
     if not ns.db or InCombatLockdown() then return end
-    -- The quest and flight master windows take the same buttons (Menus.lua)
+    -- The quest, flight master and mail windows take the same buttons (Menus.lua)
     if self:HasController() or (ns.Menus ~= nil and ns.Menus:IsActive()) or (ns.Console ~= nil and ns.Console:HasController()) then
         ns.Bindings:Suspend()
     else

@@ -166,15 +166,21 @@ function CK:Refresh()
     self.previewBody = self:GetChannelLabel() .. previewTail(text)
     self:UpdatePreview()
     -- A prompt's own field follows what is typed
-    if self.prompt and self.prompt.box and self.prompt.box:GetText() ~= text then
-        self.prompt.box:SetText(text)
+    local prompt = self.prompt
+    if prompt and prompt.box then
+        local shown = prompt.clean and prompt.clean(text) or text
+        if (prompt.box:GetText() or "") ~= shown then prompt.box:SetText(shown) end
     end
 
     -- "/re" -> /reload, "/gpu s" -> /gpu status: command and at most one argument
     local n = self.db.settings.numSuggestions
     local _, spaces = text:gsub(" ", "")
-    self.state.commandMode = text:sub(1, 1) == "/" and spaces <= 1
-    if self.state.commandMode then
+    local names = prompt and prompt.names
+    self.state.commandMode = not names and text:sub(1, 1) == "/" and spaces <= 1
+    if names then
+        -- A prompt for someone's name (who a mail is for): people, not words
+        self.state.suggestions = names(text, n)
+    elseif self.state.commandMode then
         self.state.suggestions = CK.Predict:QueryCommands(text, n)
     elseif self:WhisperNameMode() then
         -- Typing the name of a /w (names may hold a space): suggest people
@@ -289,6 +295,12 @@ function CK:AcceptSuggestion(index)
     end
     local word = self.state.suggestions[index or self.state.selected]
     if not word then return false end
+    if self.prompt and self.prompt.names then
+        -- The name picked is the whole answer
+        self:SetText(word)
+        self:FinishPrompt(true)
+        return true
+    end
     if self.state.commandMode then
         self:SetText(word .. " ")
         return true
@@ -641,18 +653,21 @@ end
 -- A text typed for one of the addon's own things (a quick phrase, a row's
 -- name): the keyboard on its own, nothing sent to the chat. A confirms
 -- (onDone(text)), B or its close button cancel (onDone(nil)); `box`, a field
--- of ours, follows it.
-function CK:OpenPrompt(title, text, onDone, box)
+-- of ours or of the mail window's (Mail.lua), follows it. `options`, all
+-- optional: names(text, count), the people to suggest for what is typed;
+-- clean(text), what of it the field may show; digits, open on the 123 layer.
+function CK:OpenPrompt(title, text, onDone, box, options)
     if not (self:Enabled() and self.db.settings.modules.keyboard) or self:BlockedByCombat() then return false end
     if not self.frame then self:BuildUI() end
     if self:IsOpen() then self:Close("prompt") end
-    self.prompt = { title = title, onDone = onDone, box = box }
+    options = options or {}
+    self.prompt = { title = title, onDone = onDone, box = box, names = options.names, clean = options.clean }
     self.standalone = true
     self.buffer = text or ""
     self.chatAttrs = { chatType = "SAY" }
     self.editBox = nil
     local state = self.state
-    state.layer, state.shift, state.caps, state.aim = "letters", false, false, nil
+    state.layer, state.shift, state.caps, state.aim = options.digits and "symbols" or "letters", false, false, nil
     state.activeRow = "keys"
     self:GetMethod():Reset()
     self:TakeSticks()

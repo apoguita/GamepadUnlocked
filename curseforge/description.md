@@ -152,6 +152,8 @@ No more reaching for the mouse every few minutes. Talk to a **quest giver**, an 
 
 Accept quests, read their text, pick your reward, hand them in, choose where to fly: all from the pad.
 
+**The mailbox too:** open all, take what is in a mail, reply, and write and send mails of your own, with the on-screen keyboard for the text and a window of your bags to attach from. A strip under the mailbox shows what each button does.
+
 ---
 
 ## 🎲 Loot rolls with the tooltip you know

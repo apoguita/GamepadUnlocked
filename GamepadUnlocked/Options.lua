@@ -399,7 +399,7 @@ local HELP = {
 	"/gpu click left | right <BUTTON> - the button that clicks while the mouse pointer is out (game = leave it to the game)",
 	"/gpu pointer <50-300> - how fast the stick moves the mouse pointer, in percent",
 	"/gpu scroll on | off - while the mouse pointer is out, the bar modifiers are the mouse wheel",
-	"/gpu menus on | off - the D-pad, A and B work the quest and flight master windows",
+	"/gpu menus on | off - the D-pad, A and B work the quest, flight master and mail windows",
 	"/gpu minimap on | off - show or hide the minimap button that opens the settings",
 	"/gpu keyboard - open the chat with the keyboard, or close it (on | off: the keyboard itself)",
 	"/gpu keyboard unlock | lock | reset | scale <0.4-2> - move the keyboard, put it back, or change its size (forget: empty the words it learned)",

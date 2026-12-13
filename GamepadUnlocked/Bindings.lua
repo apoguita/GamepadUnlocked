@@ -1223,7 +1223,7 @@ function Bindings:Clear()
 	ClearOverrideBindings(header)
 end
 
--- The quest and flight master windows (Menus.lua) and the settings window (Console.lua) are
+-- The quest, flight master and mail windows (Menus.lua) and the settings window (Console.lua) are
 -- worked with the D-pad and the face buttons, which are the bar's. While one of them is open the
 -- bar lets go of every button it has and binds none: what is bound last is what a key does, and
 -- the header binds the keys again at every press of a modifier. Out of combat, as those windows

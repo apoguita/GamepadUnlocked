@@ -1,12 +1,15 @@
 local _, ns = ...
 
--- The controller in the windows of a quest giver and a flight master. Those are the windows a
--- player meets every few minutes and could only work with a mouse pointer: accepting a quest,
--- choosing its reward, picking where to fly. While one of them is open:
+-- The controller in the windows of a quest giver, a flight master and a mailbox. Those are the
+-- windows a player meets every few minutes and could only work with a mouse pointer: accepting a
+-- quest, choosing its reward, picking where to fly, emptying the mailbox. While one of them is open:
 --
 --   D-pad   moves a highlight over what can be pressed
 --   A       presses it
 --   B       closes the window
+--
+-- The mail window (Mail.lua) has more to do in it, and uses X, Y, LB and RB as well; a strip under
+-- it says what each does.
 --
 -- Nothing else: this is not the Gamepad UI's navigation of every window. The game's own is
 -- closed to addons (Blizzard_GamepadSmartNavigation refuses callers that are not its own code),
@@ -16,13 +19,18 @@ local _, ns = ...
 -- that click hidden buttons, with the bar letting go of its own for that long. Bindings cannot
 -- change in a fight, so none of this works in one; a window open when a fight starts gives the
 -- controller back to the bar, and has it again when the fight is over.
-local Menus = {}
+local Menus = {
+	last = {}, -- [a window's part] = where the highlight was in it
+}
 ns.Menus = Menus
 
 local KEYS = {
 	PADDUP = "Up", PADDDOWN = "Down", PADDLEFT = "Left", PADDRIGHT = "Right",
 	PAD1 = "Press", PAD2 = "Close",
 }
+-- Taken as well by a window that has a use for them (WINDOWS, below). What each does is the
+-- window's to say: window.X, window.Y, window.LB, window.RB.
+local MORE_KEYS = { PAD3 = "X", PAD4 = "Y", PADLSHOULDER = "LB", PADRSHOULDER = "RB" }
 -- A button held may add a modifier to a key (a controller button can stand in for Shift, Ctrl or
 -- Alt): pressed with one held, the key is still the window's.
 local PREFIXES = { "", "SHIFT-", "CTRL-", "ALT-", "CTRL-SHIFT-", "ALT-SHIFT-", "ALT-CTRL-", "ALT-CTRL-SHIFT-" }
@@ -164,13 +172,21 @@ local function FlightWindow()
 	return { list = list, footer = {}, origin = origin, map = true, press = press }
 end
 
--- { the window's name, what it holds right now }. The first one that is open is the one worked.
+-- { the window's name, what it holds right now, whether it uses MORE_KEYS too }. The first one that
+-- is open is the one worked. Mail.lua adds its own.
+--
+-- What a window holds is a `list` and a `footer`, or, when it is laid out in lines, `rows`: then
+-- up and down go from line to line and left and right along one (a line's `first` is where it is
+-- entered), and `list` is everything in them. A window that is several in turn (the mailbox: the
+-- list of mails, a letter, a new mail) gives each a `name`; with `remember`, coming back to it puts
+-- the highlight back where it was.
 local WINDOWS = {
 	{ "QuestFrame", QuestWindow },
 	{ "GossipFrame", GossipWindow },
 	{ "TaxiFrame", TaxiWindow },
 	{ "FlightMapFrame", FlightWindow },
 }
+Menus.WINDOWS, Menus.Usable, Menus.Add, Menus.Place, Menus.InReadingOrder = WINDOWS, Usable, Add, Place, InReadingOrder
 
 ---------------------------------------------------------------------------
 -- The highlight
@@ -218,10 +234,15 @@ function Menus:SetFocus(frame)
 		self.ring:Hide()
 		return
 	end
+	local window = self.window
+	if window and window.remember then
+		self.last[window.name] = frame
+	end
 	self:BringIntoView(frame)
+	local around = window and window.around and window.around[frame] or frame
 	self.ring:ClearAllPoints()
-	self.ring:SetPoint("TOPLEFT", frame, "TOPLEFT", -3, 3)
-	self.ring:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 3, -3)
+	self.ring:SetPoint("TOPLEFT", around, "TOPLEFT", -3, 3)
+	self.ring:SetPoint("BOTTOMRIGHT", around, "BOTTOMRIGHT", 3, -3)
 	self.ring:Show()
 	Hover(frame, true)
 end
@@ -261,7 +282,7 @@ end
 -- scrolled until what is highlighted shows whole.
 function Menus:BringIntoView(frame)
 	local window = self.window
-	local scroll = window and not window.virtual and window.scroll
+	local scroll = window and not window.virtual and not window.rows and window.scroll
 	if not (scroll and scroll.SetVerticalScroll and scroll.GetVerticalScroll) or not self:InList(frame) then
 		return
 	end
@@ -338,7 +359,54 @@ local function First(window)
 		end
 		return best
 	end
-	return window.list[1] or window.footer[1]
+	return window.first or window.list[1] or window.footer[1]
+end
+
+---------------------------------------------------------------------------
+-- What the buttons do, under a window that uses more than A and B
+---------------------------------------------------------------------------
+local HINT_KEYS = { A = "Press", B = "Close", X = "X", Y = "Y", LB = "LB", RB = "RB" }
+local HINT_SCALE, HINT_GAP, HINT_PAD = 0.7, 18, 10
+
+function Menus:ShowHints(window)
+	local strip = self.strip
+	if not (window and window.hints) then
+		if strip then strip:Hide() end
+		return
+	end
+	local CK = ns.Chat
+	local K = CK.ConfigKit
+	if not strip then
+		strip = CK.NewFrame("Frame", "GamepadUnlockedMenuHints", UIParent)
+		strip:SetFrameStrata("FULLSCREEN_DIALOG")
+		strip:SetScale(HINT_SCALE)
+		strip:SetHeight(40)
+		strip.box = K.Box(strip, 4, 1, "BACKGROUND")
+		strip.box:SetColors(K.C.bg, 0.94, K.C.bronze, 1)
+		strip.items = {}
+		-- A hint clicked with the mouse is its button pressed
+		strip.host = { Press = function(_, key) self:Do(HINT_KEYS[key]) end }
+		self.strip = strip
+	end
+	local x = HINT_PAD
+	for index, hint in ipairs(window.hints) do
+		local item = strip.items[index]
+		if not item then
+			item = K.Hint(strip, strip.host)
+			strip.items[index] = item
+		end
+		item:Set(hint)
+		item:ClearAllPoints()
+		item:SetPoint("LEFT", strip, "LEFT", x, 0)
+		x = x + item:GetWidth() + HINT_GAP
+	end
+	for index = #window.hints + 1, #strip.items do
+		strip.items[index]:Hide()
+	end
+	strip:SetWidth(x - HINT_GAP + HINT_PAD)
+	strip:ClearAllPoints()
+	strip:SetPoint("TOPLEFT", window.under, "BOTTOMLEFT", 0, -(window.underBy or 4) / HINT_SCALE)
+	strip:Show()
 end
 
 -- Looks at the open window again: its buttons, and whether the highlight is still on one.
@@ -350,6 +418,14 @@ end
 function Menus:Look()
 	local window = self.read()
 	self.window = window
+	if window.name ~= self.name then
+		self.name = window.name
+		local back = window.remember and self.last[window.name]
+		self.moved = back ~= nil and IndexOf(window.list, back) ~= nil
+		self:SetFocus(self.moved and back or First(window))
+		self:ShowHints(window)
+		return
+	end
 	local focus = self.focus
 	if not (focus and (IndexOf(window.list, focus) or IndexOf(window.footer, focus))) then
 		local edge = self.edge and window.list[self.edge > 0 and #window.list or 1]
@@ -363,6 +439,61 @@ function Menus:Look()
 	self.edge = nil
 end
 
+-- Puts the highlight on something of the open window, if it is there to be pressed.
+function Menus:Go(frame)
+	if not self.active then
+		return
+	end
+	self:Look()
+	if self:InList(frame) then
+		self.moved = true
+		self:SetFocus(frame)
+	end
+end
+
+-- Across is along the line, and past its end whatever the window does with that (a page turned).
+-- Up and down is the next line, at the place nearest to this one.
+function Menus:MoveInRows(direction)
+	local window, focus, step = self.window, self.focus, STEPS[direction]
+	local at, place
+	for index, row in ipairs(window.rows) do
+		place = IndexOf(row, focus)
+		if place then
+			at = index
+			break
+		end
+	end
+	if not at then
+		return
+	end
+	if step[2] == 0 then
+		local to = window.rows[at][place + step[1]]
+		if to then
+			self:SetFocus(to)
+		elseif window.sideways then
+			window.sideways(step[1])
+			self:Look()
+		end
+		return
+	end
+	local row = window.rows[at - step[2]]
+	if not row then
+		Scroll(window.scroll, -step[2])
+		return
+	end
+	local best, bestGap = row.first, nil
+	if not best then
+		local x = Place(focus) or 0
+		for _, frame in ipairs(row) do
+			local gap = math.abs((Place(frame) or 0) - x)
+			if not bestGap or gap < bestGap then
+				best, bestGap = frame, gap
+			end
+		end
+	end
+	self:SetFocus(best)
+end
+
 function Menus:Move(direction)
 	self:Look()
 	self.moved = true
@@ -373,6 +504,9 @@ function Menus:Move(direction)
 			Scroll(window.scroll, direction == "Down" and 1 or -1)
 		end
 		return
+	end
+	if window.rows then
+		return self:MoveInRows(direction)
 	end
 	local vertical = direction == "Up" or direction == "Down"
 	local sign = direction == "Down" and 1 or -1
@@ -423,9 +557,38 @@ function Menus:Press()
 end
 
 function Menus:Close()
-	local frame = self.frameShown
-	if frame then
+	self:Look()
+	local frame, close = self.frameShown, self.window.close
+	if close then
+		-- Only a part of the window to leave: a letter, a question
+		close()
+		if self.active then self:Look() end
+	elseif frame then
 		if HideUIPanel then HideUIPanel(frame) else frame:Hide() end
+	end
+end
+
+-- X, Y, LB and RB: what the window has for them right now, if anything.
+for _, action in pairs(MORE_KEYS) do
+	Menus[action] = function(self)
+		self:Look()
+		local run = self.window[action]
+		if run then
+			run()
+			if self.active then self:Look() end
+		end
+	end
+end
+
+-- A button of the window's pressed: KEYS, MORE_KEYS.
+function Menus:Do(action)
+	if not self.active then
+		return
+	end
+	if STEPS[action] then
+		ns.Try(self.Move, self, action)
+	else
+		ns.Try(self[action], self)
 	end
 end
 
@@ -448,19 +611,16 @@ local function Create(self)
 	end)
 	self.owner = owner
 	self.ring = MakeRing()
-	for key, action in pairs(KEYS) do
-		local button = CreateFrame("Button", "GamepadUnlockedMenuPad" .. key, owner)
-		button:RegisterForClicks("AnyDown", "AnyUp")
-		button:SetScript("OnClick", function(_, _, down)
-			if down == false or not self.active then
-				return
-			end
-			if STEPS[action] then
-				ns.Try(self.Move, self, action)
-			else
-				ns.Try(self[action], self)
-			end
-		end)
+	for _, keys in ipairs({ KEYS, MORE_KEYS }) do
+		for key, action in pairs(keys) do
+			local button = CreateFrame("Button", "GamepadUnlockedMenuPad" .. key, owner)
+			button:RegisterForClicks("AnyDown", "AnyUp")
+			button:SetScript("OnClick", function(_, _, down)
+				if down ~= false then
+					self:Do(action)
+				end
+			end)
+		end
 	end
 end
 
@@ -469,7 +629,7 @@ local function OpenWindow()
 	for _, entry in ipairs(WINDOWS) do
 		local frame = _G[entry[1]]
 		if frame and frame:IsShown() then
-			return frame, entry[2]
+			return frame, entry[2], entry[3]
 		end
 	end
 	return nil
@@ -481,7 +641,14 @@ end
 
 -- A button the window is using right now (see Chat:HoldsKey): not to be held as a modifier.
 function Menus:HoldsKey(button)
-	return self.active == true and KEYS[button] ~= nil
+	return self.active == true and (KEYS[button] ~= nil or (self.more and MORE_KEYS[button] ~= nil)) or false
+end
+
+-- The window lets go of the controller while the game asks something only a mouse click can answer
+-- (Mail.lua), and has it back once that is answered.
+function Menus:HandOver(handed)
+	self.handed = handed
+	self:Update()
 end
 
 -- Takes the controller when one of the windows is open, and gives it back when none is, or a
@@ -491,10 +658,10 @@ function Menus:Update()
 	if InCombatLockdown() or not ns.db then
 		return
 	end
-	local frame, read
-	if not self.fighting and ns.IsActive() and ns.db.menuNav and not (ns.Chat and ns.Chat.HasController and ns.Chat:HasController())
+	local frame, read, more
+	if not self.fighting and not self.handed and ns.IsActive() and ns.db.menuNav and not (ns.Chat and ns.Chat.HasController and ns.Chat:HasController())
 		and not (ns.Console and ns.Console:HasController()) then
-		frame, read = OpenWindow()
+		frame, read, more = OpenWindow()
 	end
 	if frame == self.frameShown then
 		return
@@ -507,12 +674,15 @@ function Menus:Update()
 	end
 	ClearOverrideBindings(self.owner)
 	self:SetFocus(nil)
-	self.frameShown, self.read, self.window, self.moved = frame, read, nil, false
+	self:ShowHints(nil)
+	self.frameShown, self.read, self.window, self.moved, self.name, self.more = frame, read, nil, false, nil, more
 	self.active = frame ~= nil
 	if frame then
-		for key in pairs(KEYS) do
-			for _, prefix in ipairs(PREFIXES) do
-				SetOverrideBindingClick(self.owner, true, prefix .. key, "GamepadUnlockedMenuPad" .. key)
+		for _, keys in ipairs({ KEYS, more and MORE_KEYS or {} }) do
+			for key in pairs(keys) do
+				for _, prefix in ipairs(PREFIXES) do
+					SetOverrideBindingClick(self.owner, true, prefix .. key, "GamepadUnlockedMenuPad" .. key)
+				end
 			end
 		end
 		self.owner:Show()

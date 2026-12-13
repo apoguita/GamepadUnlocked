@@ -44,6 +44,7 @@ Chat/Input.lua
 Chat/Phrases.lua
 Chat/Chat.lua
 Menus.lua
+Mail.lua
 Options.lua
 Console.lua
 ConsoleProfiles.lua

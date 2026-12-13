@@ -307,7 +307,7 @@ changing them: switched off, your own bindings are back as they were.
 
 - **Blizzard's Gamepad UI mode** is the game's whole controller interface: hotbar, menus,
   targeting and layout together. Gamepad Unlocked is the hotbar, plus the D-pad, A and B in the quest,
-  NPC talk and flight master windows; every other window is worked with the mouse pointer. It shows the same action slots
+  NPC talk, flight master and mail windows; every other window is worked with the mouse pointer. It shows the same action slots
   and stands down whenever that mode is on, so you can go back and forth without setting anything
   up twice.
 - **[ConsolePort](https://github.com/seblindfors/ConsolePort)** is a complete controller interface

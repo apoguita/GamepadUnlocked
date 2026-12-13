@@ -145,7 +145,7 @@ C:AddTab({ key = "settings", label = "Settings", sections = {
 		Check(b, "Interact finds things by itself", "The Interact command picks the nearest corpse to loot, person to talk to or object to use, as in Gamepad UI mode.", "softInteract")
 		Check(b, "Gamepad UI interact reach", "Uses the wider arc and 20 yard range that Gamepad UI mode uses for Interact.", "interactReach")
 		Check(b, "Gamepad UI enemy targeting", "Narrows the enemy the game picks for you to the ones in front of you, as Gamepad UI mode does.", "frontTargeting")
-		Check(b, "Controller in quest and flight windows", "While you talk to a quest giver or a flight master, the D-pad moves a highlight over what can be pressed, A presses it and B closes the window. Not in a fight.", "menuNav")
+		Check(b, "Controller in quest, flight and mail windows", "While you talk to a quest giver or a flight master, or have a mailbox open, the D-pad moves a highlight over what can be pressed, A presses it and B closes the window. In the mailbox X, Y, LB and RB work too: a strip under it says what they do. Not in a fight.", "menuNav")
 		Check(b, "Tooltip of an item being rolled for", "While the group rolls for loot, the item your Need, Greed or Pass button answers next shows its tooltip, the same one the mouse on the item shows, with what other addons add to it. After an answer, the next item's.", "rollTooltip")
 	end },
 	{ key = "bar", label = "Bar", tip = "Where the bar is, its size, and what its buttons show.", rows = function(b)
