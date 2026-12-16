@@ -116,7 +116,8 @@ def placeholder_icon(name):
 
 def FONT(size, weight="SemiBold"):
     for path in (os.path.expanduser("~/.local/share/fonts/Inter/Inter-%s.ttf" % weight),
-                 "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"):
+                 "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+                 "C:/Windows/Fonts/seguisb.ttf"):
         if os.path.exists(path):
             return ImageFont.truetype(path, size)
     raise FileNotFoundError("no font found; add one to FONT() in tools/preview.py")

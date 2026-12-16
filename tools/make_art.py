@@ -27,6 +27,7 @@ FONT_CANDIDATES = [
     os.path.expanduser("~/.local/share/fonts/Inter/Inter-Bold.ttf"),
     "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
     "/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf",
+    "C:/Windows/Fonts/segoeuib.ttf",
 ]
 
 # Palette

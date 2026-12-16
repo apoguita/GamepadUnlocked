@@ -53,7 +53,7 @@ WHITE = (246, 246, 250, 255)
 SOFT = (184, 192, 210, 255)
 DIM = (140, 148, 168, 255)
 GOLD = (255, 214, 96, 255)
-TAGLINE = "Play with a controller. Keep the rest of your game."
+TAGLINE = "Your whole game on a controller."
 PLACEHOLDERS = False  # set by --placeholders: draw stand-ins instead of the game's spell icons
 
 
@@ -78,7 +78,8 @@ def painter(k):
 # ---------------------------------------------------------------------------
 def font(size, weight="Bold"):
     for path in (os.path.expanduser("~/.local/share/fonts/Inter/Inter-%s.ttf" % weight),
-                 "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"):
+                 "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+                 "C:/Windows/Fonts/seguisb.ttf"):
         if os.path.exists(path):
             return ImageFont.truetype(path, round(size))
     raise FileNotFoundError("no font found; add one to font() in tools/make_listing.py")
