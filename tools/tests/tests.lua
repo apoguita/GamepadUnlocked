@@ -4369,6 +4369,51 @@ test("one profile on both talents keeps its buttons, though the game swaps the s
 	eq(ns.profile.slots[181][2], 51, "the record kept")
 end)
 
+test("after a switch, the profile waits while the spell book is still taking in the new talents' spells", function()
+	M.slotsPerGroup = true
+	Spell(51, "Fireball")
+	Spell(52, "Healing Touch")
+	Put(181, 51)
+	Put(182, 52)
+	Load()
+	M.Advance(2)
+	M.unknownSpells = { [52] = true } -- the spell book does not have it yet
+	M.SwitchTalentGroup(2)
+	M.Advance(0.3)
+	M.unknownSpells = nil
+	M.Fire("SPELLS_CHANGED")
+	M.Advance(2)
+	eq(Holds(181), 51, "put back")
+	eq(Holds(182), 52, "the spell that came late is put back too")
+	eq(Printed("could not be filled"), false, "nothing to say")
+end)
+
+test("a button that could not be filled after a switch is filled once its spell is in the spell book", function()
+	M.slotsPerGroup = true
+	Spell(51, "Fireball")
+	Spell(52, "Healing Touch")
+	Put(181, 51)
+	Put(182, 52)
+	Put(183, 52)
+	Load()
+	M.Advance(2)
+	M.unknownSpells = { [52] = true }
+	M.SwitchTalentGroup(2)
+	M.Advance(5)
+	eq(Holds(181), 51, "put back")
+	eq(Holds(182), nil, "not yet")
+	truthy(Printed("filled when they can be"), "said")
+	Put(183, 51) -- the player puts something else in one of them meanwhile
+	M.Advance(2)
+	M.unknownSpells = nil
+	M.Fire("SPELLS_CHANGED")
+	M.Advance(1)
+	eq(Holds(182), 52, "filled now")
+	eq(Holds(183), 51, "what the player put there is kept")
+	eq(ns.profile.unfilled, nil, "nothing is waiting any more")
+	eq(ns.profile.slots[182][2], 52, "the record kept")
+end)
+
 test("Switch profile goes to the next profile on the active talents' list, out of a fight; the lists stay as they are", function()
 	Load()
 	local tank = ns.Profiles:Create("Tank")

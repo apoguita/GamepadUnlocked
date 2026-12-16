@@ -21,6 +21,7 @@ local Layout = ns.Layout
 
 local SETTLE = 1         -- seconds a change is left to settle before the slots are written down
 local AFTER_SWITCH = 0.5 -- seconds the game is given to finish its own part of a talent switch
+local SPELLS_WAIT = 3    -- at most this long after a switch, the spell book is waited for
 
 local generation = 0  -- goes up at every load: a write that was waiting from before is dropped
 local waiting = false -- a write is due
@@ -213,6 +214,38 @@ function Profiles:Restore()
 	return changed, missing
 end
 
+-- Out of combat. Fills the slots the loaded profile wanted filled and that could not be, when
+-- they can be now (a spell of these talents that the spell book did not have yet when the
+-- profile was put back). A slot the player has put something in since is left as it is.
+-- Returns how many were filled.
+function Profiles:FillUnfilled()
+	local profile = ns.profile
+	local unfilled, record = profile and profile.unfilled, profile and profile.slots
+	if not unfilled or type(record) ~= "table" or busy or InCombatLockdown() or not Layout.HasGamepadSlots()
+		or not SlotsAreTheProfiles() then
+		return 0
+	end
+	local filled = 0
+	Moving(function()
+		ClearCursor()
+		for slot in pairs(unfilled) do
+			local wanted = record[slot]
+			if type(wanted) ~= "table" then
+				unfilled[slot] = nil
+			elseif Read(slot) == false and Pickup(wanted) then
+				PlaceAction(slot)
+				ClearCursor()
+				unfilled[slot] = nil
+				filled = filled + 1
+			else
+				ClearCursor()
+			end
+		end
+	end)
+	profile.unfilled = next(unfilled) and unfilled or nil
+	return filled
+end
+
 -- A slot changed: what the loaded profile holds is written down once things are quiet.
 local function RecordSoon()
 	if waiting or busy or not ns.profile then
@@ -261,7 +294,7 @@ function Profiles:Load(id, quiet, switched)
 		ns.Print(("Profile %s is loaded."):format(profile.name))
 	end
 	if missing > 0 then
-		ns.Print(("Profile %s: %d of its buttons could not be filled (a spell this character does not have now, or an item or macro that is gone). They are kept for it, and filled when it is loaded again."):format(profile.name, missing))
+		ns.Print(("Profile %s: %d of its buttons could not be filled (a spell this character does not have now, or an item or macro that is gone). They are kept for it, and filled when they can be."):format(profile.name, missing))
 	end
 	ns.Refresh()
 	if ns.Console then ns.Console:Refresh() end
@@ -724,15 +757,59 @@ end
 -- After a switch the game is given a moment to finish its part; then, out of a fight, the
 -- profile follows. Entering the world looks again, as 1.x did, for talents that were not known
 -- at login or changed while loading.
-local function FollowSoon()
+--
+-- The game says the talents have switched before the spell book has the new talents' spells:
+-- put back then, a spell only these talents have cannot be picked up, and its slot stays empty.
+-- So while the spell book keeps changing after a switch, the profile waits for it (SPELLS_WAIT
+-- at most); a slot that still could not be filled is filled once its spell is there (FillSoon).
+local following = false -- a switch is waiting to be followed
+local followSince = 0
+
+local function FollowLater()
 	generation = generation + 1
 	local asked = generation
 	C_Timer.After(AFTER_SWITCH, function()
 		if asked == generation then
+			following = false
 			ns.RunOutOfCombat("profile-group", function() FollowGroup() end)
 		end
 	end)
 end
+
+local function FollowSoon()
+	following = true
+	followSince = GetTime()
+	FollowLater()
+end
+
+local filling = 0
+local function FillSoon()
+	if not ns.profile or not ns.profile.unfilled then
+		return
+	end
+	filling = filling + 1
+	local asked = filling
+	C_Timer.After(AFTER_SWITCH, function()
+		if asked == filling then
+			ns.RunOutOfCombat("profile-fill", function()
+				if Profiles:FillUnfilled() > 0 then
+					Profiles:Record()
+					ns.Refresh()
+				end
+			end)
+		end
+	end)
+end
+
+local function SpellsChanged()
+	if following and GetTime() - followSince < SPELLS_WAIT then
+		FollowLater()
+	elseif not following then
+		FillSoon()
+	end
+end
+ns.On("SPELLS_CHANGED", SpellsChanged)
+ns.On("LEARNED_SPELL_IN_SKILL_LINE", SpellsChanged)
 if not (C_EventUtils and C_EventUtils.IsEventValid) or C_EventUtils.IsEventValid("ACTIVE_TALENT_GROUP_CHANGED") then
 	ns.On("ACTIVE_TALENT_GROUP_CHANGED", FollowSoon)
 end
