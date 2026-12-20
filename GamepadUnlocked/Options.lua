@@ -339,6 +339,13 @@ local function PrintStatus()
 	ns.Print(("Proc glow: %s (the game's proc signal is there: %s). Glowing right now: %s"):format(YesNo(db.procGlow),
 		YesNo(C_SpellActivationOverlay ~= nil), ns.IsBuilt() and ns.Buttons:DescribeGlows() or "nothing"))
 	ns.Print(ns.Ranks:Describe())
+	local log = ns.setup.wipeLog
+	local last = type(log) == "table" and log[#log]
+	if last then
+		ns.Print(("Buttons kept from being emptied: %d time(s). Last: %s, profile %s, %s of %s left, because of: %s (talents %s, followed %s%s)."):format(#log,
+			tostring(last.when or "?"), tostring(last.profile), tostring(last.after), tostring(last.before), tostring(last.reason),
+			tostring(last.group), tostring(last.lastGroup), last.following and ", a switch under way" or ""))
+	end
 
 	if ns.Mouse:IsAvailable() then
 		local name, key = ns.Mouse:GetBarButtonName()
@@ -389,6 +396,7 @@ local HELP = {
 	"/gpu numbers on | off - count down the seconds on slots that are on cooldown",
 	"/gpu glow on | off - glow a button whose spell has procced or come free for a moment",
 	"/gpu ranks - move every spell on the bar up to its newest rank now (on | off: do it by itself whenever you learn one)",
+	"/gpu slots save | restore - after Gamepad Unlocked kept a profile's buttons from being emptied: write down what your bars hold now (save), or put the profile's buttons back on them (restore)",
 	"/gpu key <1-8> <KEY> - use a different key for a button of the bars (1-4 D-pad left/up/right/down, 5-8 face left/top/right/bottom)",
 	"/gpu toggle on | off - press a modifier to lock its bar (on), or hold it (off)",
 	"/gpu pager on | off - show or hide the page selector under the RT + LT bar",
@@ -499,6 +507,8 @@ SlashCmdList.GAMEPADUNLOCKED = function(message)
 		ns.Ranks:CheckSoon()
 	elseif command == "ranks" and first == nil then
 		ns.Ranks:CheckAll()
+	elseif command == "slots" and ns.IsOneOf(first, "save", "restore") then
+		ns.Profiles:SlotsCommand(first)
 	elseif command == "key" and tonumber(first) and second and second ~= "" then
 		local index = tonumber(first)
 		if index >= 1 and index <= 8 and index % 1 == 0 then

@@ -294,7 +294,7 @@ when you switch it off:
 | `GamePadCursorAutoEnable = 0` | While mouse mode is on, unless you tick *Windows and the Esc key bring the pointer out*: a window that opens leaves the pointer away, and Esc opens the game menu. Also when you untick *The game may bring the pointer out*. |
 | `GamePadCursorForTargeting = 0` | Only when you untick *The game may bring the pointer out*: the game then leaves its stick pointer away when a spell is aimed at the ground. |
 | `GamePadCursorSpeedStart`, `...Accel`, `...Max` | Only when you change the pointer speed: all three are scaled together from your own values. |
-| `SoftTargetInteract = 3` | The Interact command picks nearby things by itself (Options > Controls > Enable Interact Key). |
+| `SoftTargetInteract = 3` | The Interact command picks nearby things by itself (Options > Controls > Enable Interact Key). If it goes off while you play (the game's options reset, another addon), it is switched on again; if it does not stay on, you are told in chat. |
 | `interactKeyWarningTutorial = 1` | With the Interact key on, the game shows a tip at login until a key is on "Interact With Target" in its Key Bindings screen. It does not count the controller button Gamepad Unlocked gives Interact to, so the tip is marked as read, as its close button does. |
 | `SoftTargetInteractArc = 1`, `SoftTargetInteractRange = 20`, `SoftTargetIconGameObject = 1` | The reach Gamepad UI mode uses for Interact. |
 | `SoftTargetEnemyArc = 1` | Only when you tick *Gamepad UI enemy targeting*: the enemy the game picks for you has to be in front of you. |

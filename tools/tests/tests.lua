@@ -2680,6 +2680,96 @@ test("the game's tip about binding an Interact key stays away while Interact is 
 	eq(M.cvars.interactKeyWarningTutorial, "0", "and at logout")
 end)
 
+-- The game's options reset to their defaults left its Interact key off, and Interact did nothing
+-- without a word.
+local function InteractKeyGoes(value)
+	M.cvars.SoftTargetInteract = value
+	M.Fire("CVAR_UPDATE", "softTargetInteract", value)
+end
+
+test("the game's Interact key switched off while playing is switched on again, and said once", function()
+	Load()
+	M.Advance(60)
+	InteractKeyGoes("0")
+	M.Advance(1)
+	eq(M.cvars.SoftTargetInteract, "3", "on again")
+	truthy(Printed("is on again"), "and said")
+	local said = #M.printed
+	InteractKeyGoes("0")
+	M.Advance(1)
+	eq(M.cvars.SoftTargetInteract, "3", "the second time too")
+	eq(#M.printed, said, "without saying it again")
+	M.Fire("PLAYER_LOGOUT")
+	eq(M.cvars.SoftTargetInteract, "1", "the player's own value at logout, not what it was switched to")
+end)
+
+test("the Interact key lost right after login, without an event, is put right quietly", function()
+	Load()
+	local said = #M.printed
+	M.cvars.SoftTargetInteract = "0" -- account settings that arrive late
+	M.Advance(6)
+	eq(M.cvars.SoftTargetInteract, "3", "found by the look after login")
+	eq(#M.printed, said, "nothing to say")
+end)
+
+test("the Interact key switched off in a fight is switched on when the fight ends", function()
+	Load()
+	M.Advance(60)
+	M.EnterCombat()
+	InteractKeyGoes("0")
+	M.Advance(1)
+	eq(M.cvars.SoftTargetInteract, "0", "not in the fight, where the game refuses it")
+	M.LeaveCombat()
+	eq(M.cvars.SoftTargetInteract, "3", "after it")
+end)
+
+test("an Interact key that does not stay on: the player is told to turn it on, once", function()
+	Load()
+	M.Advance(60)
+	for _ = 1, 3 do
+		InteractKeyGoes("0")
+		M.Advance(1)
+	end
+	eq(Printed("cannot pick a target"), false, "switched on again three times")
+	InteractKeyGoes("0")
+	M.Advance(1)
+	eq(M.cvars.SoftTargetInteract, "0", "then it is left alone, not fought over")
+	truthy(Printed("Options > Controls > Enable Interact Key"), "and the player is told where it is")
+	local said = #M.printed
+	InteractKeyGoes("0")
+	M.Advance(1)
+	eq(#M.printed, said, "once")
+end)
+
+test("a game that refuses to switch the Interact key on: the player is told at once", function()
+	Load()
+	M.Advance(60)
+	local set = SetCVar
+	SetCVar = function(name, value)
+		if name ~= "SoftTargetInteract" then set(name, value) end
+	end
+	InteractKeyGoes("0")
+	M.Advance(1)
+	SetCVar = set
+	truthy(Printed("Options > Controls > Enable Interact Key"), "told")
+end)
+
+test("the Interact key is the player's own with the setting or Gamepad Unlocked off", function()
+	Load()
+	M.Advance(60)
+	ns.db.softInteract = false
+	ns.Refresh()
+	InteractKeyGoes("0")
+	M.Advance(1)
+	eq(M.cvars.SoftTargetInteract, "0", "the setting is off: left alone")
+	ns.db.softInteract = true
+	SlashCmdList.GAMEPADUNLOCKED("off")
+	InteractKeyGoes("0")
+	M.Advance(1)
+	eq(M.cvars.SoftTargetInteract, "0", "Gamepad Unlocked is off: left alone")
+	eq(Printed("Enable Interact Key"), false, "and nothing is said")
+end)
+
 test("a player who closed the game's Interact tip themselves keeps it closed", function()
 	M.cvars.interactKeyWarningTutorial = "1"
 	Load()
@@ -4412,6 +4502,82 @@ test("a button that could not be filled after a switch is filled once its spell 
 	eq(Holds(183), 51, "what the player put there is kept")
 	eq(ns.profile.unfilled, nil, "nothing is waiting any more")
 	eq(ns.profile.slots[182][2], 52, "the record kept")
+end)
+
+local function Clear(slot)
+	M.actions[slot] = nil
+	M.Fire("ACTIONBAR_SLOT_CHANGED", slot)
+end
+
+test("a write that would empty most of a profile's buttons at once is refused, kept in the log, and said", function()
+	for spell = 51, 58 do Spell(spell) end
+	for i = 0, 7 do Put(181 + i, 51 + i) end
+	Load()
+	M.Advance(2)
+	eq(ns.profile.slots[181][2], 51, "written down")
+	for i = 0, 6 do M.actions[181 + i] = nil end -- the bars go empty all at once
+	M.Fire("ACTIONBAR_SLOT_CHANGED", 181)
+	M.Advance(2)
+	eq(ns.profile.slots[181][2], 51, "the record is kept")
+	eq(ns.profile.slots[187][2], 57, "all of it")
+	truthy(Printed("buttons are kept"), "said")
+	eq(#ns.setup.wipeLog, 1, "kept in the log")
+	eq(ns.setup.wipeLog[1].reason, "a button changed", "with what asked for it")
+	eq(ns.setup.wipeLog[1].before, 8, "how many it held")
+	eq(ns.setup.wipeLog[1].after, 1, "and how many would have been left")
+	M.Fire("PLAYER_LOGOUT")
+	eq(ns.profile.slots[181][2], 51, "logging out does not empty it either")
+	eq(ns.setup.wipeLog[2].reason, "logout or reload", "that is in the log too")
+end)
+
+test("buttons taken off one by one are written down as usual", function()
+	for spell = 51, 58 do Spell(spell) end
+	for i = 0, 7 do Put(181 + i, 51 + i) end
+	Load()
+	M.Advance(2)
+	for i = 0, 7 do
+		Clear(181 + i)
+		M.Advance(2)
+	end
+	eq(ns.profile.slots[181], false, "emptied")
+	eq(ns.profile.slots[188], false, "all of them")
+	eq(ns.setup.wipeLog, nil, "nothing refused")
+end)
+
+test("/gpu slots restore puts the kept buttons back; /gpu slots save writes the empty bars down", function()
+	for spell = 51, 58 do Spell(spell) end
+	for i = 0, 7 do Put(181 + i, 51 + i) end
+	Load()
+	M.Advance(2)
+	for i = 0, 7 do M.actions[181 + i] = nil end
+	M.Fire("ACTIONBAR_SLOT_CHANGED", 181)
+	M.Advance(2)
+	SlashCmdList.GAMEPADUNLOCKED("slots restore")
+	eq(Holds(181), 51, "put back")
+	eq(Holds(188), 58, "all of them")
+	for i = 0, 7 do M.actions[181 + i] = nil end
+	M.Fire("ACTIONBAR_SLOT_CHANGED", 181)
+	M.Advance(2)
+	eq(ns.profile.slots[181][2], 51, "refused again")
+	SlashCmdList.GAMEPADUNLOCKED("slots save")
+	eq(ns.profile.slots[181], false, "written down as empty, as asked")
+end)
+
+test("removing a page that held most of the buttons is the player's doing: written down", function()
+	for spell = 51, 58 do Spell(spell) end
+	Load()
+	M.pickupRemoves = true
+	ns.Profiles:AddPage()
+	local first = ns.Layout.GetBarFirst(2, 0)
+	for i = 0, 7 do Put(first + i, 51 + i) end
+	M.Advance(2)
+	eq(ns.profile.slots[first][2], 51, "page 2 written down")
+	local ok, why = ns.Profiles:RemovePage(2)
+	eq(ok, true, "removed: " .. tostring(why))
+	M.Advance(2)
+	eq(Holds(first), nil, "the slot is empty")
+	eq(ns.profile.slots[first], false, "gone with its page")
+	eq(ns.setup.wipeLog, nil, "nothing refused")
 end)
 
 test("Switch profile goes to the next profile on the active talents' list, out of a fight; the lists stay as they are", function()

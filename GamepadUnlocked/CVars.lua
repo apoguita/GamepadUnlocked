@@ -246,6 +246,70 @@ ns.On("PLAYER_LEAVE_COMBAT", function()
 	CVars:SetSwinging(false)
 end)
 
+-- Interact picks nothing by itself unless the game's "Enable Interact Key" is on, and nothing on
+-- screen says when it is off: the button just does nothing. It is switched on with the rest, but it
+-- can go off again behind our back: the game's options reset to their defaults, account settings
+-- that arrive from the server after login, another addon. So it is looked at when it changes, after
+-- login and after every loading screen, and switched on again. Where it does not stay on, the player
+-- is told how to do it by hand.
+local INTERACT = "SoftTargetInteract"
+local KEEP_TRIES = 3       -- times per loading screen it is switched on again before giving up
+local SETTLE = 0.5         -- seconds a change is left to settle
+local LOOKS = { 5, 30 }    -- seconds after a loading screen
+local QUIET = 30           -- seconds after one in which putting it right needs no mention
+local tries, quietUntil = 0, 0
+local lookDue, saidOn, saidOff = false, false, false
+
+local function KeepInteract()
+	local db = ns.db
+	if not db or not ns.IsActive() or not db.softInteract then
+		return
+	end
+	local current = GetCVar(INTERACT)
+	if current == nil or Same(current, SOFT_TARGET_ANY) then
+		return
+	end
+	if tries < KEEP_TRIES then
+		tries = tries + 1
+		-- Not through Set: what it went to is not the player's own value, to be put back at logout.
+		pcall(SetCVar, INTERACT, SOFT_TARGET_ANY)
+		if Same(GetCVar(INTERACT), SOFT_TARGET_ANY) then
+			db.cvarApplied[INTERACT] = SOFT_TARGET_ANY
+			if not saidOn and GetTime() >= quietUntil then
+				saidOn = true
+				ns.Print("The game's \"Enable Interact Key\" was switched off. It is on again, as the Interact button needs it. To leave it off, untick \"Interact finds things by itself\" in /gpu.")
+			end
+			return
+		end
+	end
+	if not saidOff then
+		saidOff = true
+		ns.Print("The Interact button cannot pick a target: the game's \"Enable Interact Key\" is off and does not stay on. Please turn it on yourself in Options > Controls > Enable Interact Key. If it goes off again, another addon is switching it off.")
+	end
+end
+
+local function LookAtInteract()
+	ns.RunOutOfCombat("interact-key", function() ns.Try(KeepInteract) end)
+end
+
+ns.On("CVAR_UPDATE", function(_, name)
+	if lookDue or type(name) ~= "string" or name:lower() ~= INTERACT:lower() then
+		return
+	end
+	lookDue = true
+	C_Timer.After(SETTLE, function()
+		lookDue = false
+		LookAtInteract()
+	end)
+end)
+
+ns.On("PLAYER_ENTERING_WORLD", function()
+	tries, quietUntil = 0, GetTime() + QUIET
+	for _, seconds in ipairs(LOOKS) do
+		C_Timer.After(seconds, LookAtInteract)
+	end
+end)
+
 function CVars:RestoreAll()
 	for _, entry in ipairs(MANAGED) do
 		Release(entry[1])

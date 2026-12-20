@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.7
+
+- **Fixed: the Interact button could stop picking targets without a word.** It needs the game's
+  *Enable Interact Key*, and that could go off while you play, as when the game's options are reset.
+  It is now switched on again by itself. If it does not stay on, a chat message says so and where
+  to turn it on (Options > Controls).
+
 ## 1.0.5
 
 - **New: the mailbox on the controller.** The D-pad moves a highlight over the mails, A opens one,

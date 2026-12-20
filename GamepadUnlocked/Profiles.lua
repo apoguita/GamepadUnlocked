@@ -22,6 +22,12 @@ local Layout = ns.Layout
 local SETTLE = 1         -- seconds a change is left to settle before the slots are written down
 local AFTER_SWITCH = 0.5 -- seconds the game is given to finish its own part of a talent switch
 local SPELLS_WAIT = 3    -- at most this long after a switch, the spell book is waited for
+-- A write that would take most of a profile's buttons away at once is refused (WIPE_SHARE of
+-- them or more, when it holds WIPE_LEAST at least): nobody empties a bar that fast by hand, and
+-- what does is not known yet. The refusals are kept in setup.wipeLog (the last WIPE_LOG).
+local WIPE_LEAST = 6
+local WIPE_SHARE = 0.75
+local WIPE_LOG = 10
 
 local generation = 0  -- goes up at every load: a write that was waiting from before is dropped
 local waiting = false -- a write is due
@@ -150,10 +156,47 @@ local function SlotsAreTheProfiles()
 	return lastGroup == nil or group == nil or group == lastGroup
 end
 
+local function CountHeld(record)
+	local held = 0
+	for _, wanted in pairs(record) do
+		if type(wanted) == "table" then held = held + 1 end
+	end
+	return held
+end
+
+local warned = {} -- [profile] = true: a refused write was said in chat for it this session
+
+-- A write was refused: it is kept, with what was going on, and said once a session.
+local function Refused(profile, reason, before, after)
+	local log = ns.setup.wipeLog
+	if type(log) ~= "table" then
+		log = {}
+		ns.setup.wipeLog = log
+	end
+	log[#log + 1] = {
+		when = date and date("%Y-%m-%d %H:%M:%S") or nil,
+		reason = reason or "unknown",
+		profile = profile.name,
+		before = before,
+		after = after,
+		group = ActiveGroup(),
+		lastGroup = lastGroup,
+		following = Profiles.IsFollowing and Profiles.IsFollowing() or nil,
+	}
+	while #log > WIPE_LOG do table.remove(log, 1) end
+	if not warned[profile] then
+		warned[profile] = true
+		ns.Print(("Profile %s's buttons are kept: %d of its %d would have been written down as empty at once (%s). If you emptied them on purpose, type /gpu slots save; /gpu slots restore puts them back on your bars."):format(
+			profile.name, before - after, before, reason or "unknown"))
+	end
+end
+
 -- Out of combat. Writes down what every slot holds, for the loaded profile. A slot the profile
 -- wanted filled and that could not be (a spell another talent group has, an item that is in the
 -- bank) keeps what it wanted in the record, until the player puts something else there.
-function Profiles:Record()
+-- `reason` says what asked for it (kept when a write is refused); `force`: the player's own
+-- change, written down even when it empties most of the buttons.
+function Profiles:Record(reason, force)
 	local profile = ns.profile
 	if not profile or busy or InCombatLockdown() or not Layout.HasGamepadSlots() then
 		return false
@@ -172,8 +215,15 @@ function Profiles:Record()
 			record[slot] = old[slot]
 		else
 			record[slot] = held
-			unfilled[slot] = nil
 		end
+	end
+	local before, after = CountHeld(old), CountHeld(record)
+	if not force and before >= WIPE_LEAST and before - after >= before * WIPE_SHARE then
+		Refused(profile, reason, before, after)
+		return false
+	end
+	for slot in pairs(unfilled) do
+		if record[slot] ~= old[slot] then unfilled[slot] = nil end
 	end
 	profile.slots = record
 	profile.unfilled = next(unfilled) and unfilled or nil
@@ -256,7 +306,7 @@ local function RecordSoon()
 	C_Timer.After(SETTLE, function()
 		waiting = false
 		if asked == generation then
-			ns.RunOutOfCombat("profile-record", function() Profiles:Record() end)
+			ns.RunOutOfCombat("profile-record", function() Profiles:Record("a button changed") end)
 		end
 	end)
 end
@@ -283,12 +333,12 @@ function Profiles:Load(id, quiet, switched)
 	generation = generation + 1
 	waiting = false
 	if not switched then
-		self:Record()
+		self:Record("before loading another profile")
 	end
 	ns.SelectProfile(id)
 	local _, missing = self:Restore()
 	if profile.slots == nil then
-		self:Record()
+		self:Record("a new profile", true)
 	end
 	if not quiet then
 		ns.Print(("Profile %s is loaded."):format(profile.name))
@@ -321,7 +371,7 @@ function Profiles:Create(name, from)
 	setup.nextId = id + 1
 	local profile
 	if from and setup.profiles[from] then
-		if from == setup.active then self:Record() end
+		if from == setup.active then self:Record("before copying the profile") end
 		profile = DeepCopy(setup.profiles[from])
 		profile.name = name
 	else
@@ -443,7 +493,7 @@ end
 -- Pages
 ---------------------------------------------------------------------------
 local function RecordAfter()
-	Profiles:Record()
+	Profiles:Record("a page or version changed", true)
 	ns.Refresh()
 end
 
@@ -709,7 +759,7 @@ local function FollowGroup(quiet)
 			generation = generation + 1
 			waiting = false
 			local changed, missing = Profiles:Restore()
-			Profiles:Record()
+			Profiles:Record("after a talent switch")
 			if missing > 0 then
 				ns.Print(("Profile %s: %d of its buttons could not be filled (a spell these talents do not have, or an item or macro that is gone). They are kept for it, and filled when they can be."):format(ns.profile.name, missing))
 			end
@@ -727,7 +777,7 @@ function Profiles:OnLogin()
 	if id and id ~= ns.setup.active and ns.setup.profiles[id] then
 		-- Nothing is on screen yet: the slots are filled as the profile is chosen.
 		if not InCombatLockdown() and Layout.HasGamepadSlots() then
-			self:Record()
+			self:Record("login, before loading the talents' profile")
 		end
 		ns.SelectProfile(id)
 		if not InCombatLockdown() then
@@ -750,7 +800,7 @@ function Profiles:OnLogin()
 	end
 	if ns.profile.slots == nil and not InCombatLockdown() then
 		-- The character's first profile starts with what the controller's slots hold.
-		self:Record()
+		self:Record("the first profile", true)
 	end
 end
 
@@ -776,6 +826,10 @@ local function FollowLater()
 	end)
 end
 
+function Profiles.IsFollowing()
+	return following
+end
+
 local function FollowSoon()
 	following = true
 	followSince = GetTime()
@@ -793,7 +847,7 @@ local function FillSoon()
 		if asked == filling then
 			ns.RunOutOfCombat("profile-fill", function()
 				if Profiles:FillUnfilled() > 0 then
-					Profiles:Record()
+					Profiles:Record("buttons filled once their spells came")
 					ns.Refresh()
 				end
 			end)
@@ -818,6 +872,33 @@ ns.On("PLAYER_ENTERING_WORLD", FollowSoon)
 ns.On("ACTIONBAR_SLOT_CHANGED", RecordSoon)
 ns.On("PLAYER_LOGOUT", function()
 	if ns.profile and not InCombatLockdown() then
-		Profiles:Record()
+		Profiles:Record("logout or reload")
 	end
 end)
+
+-- /gpu slots save | restore: after a refused write, the player says which is right.
+function Profiles:SlotsCommand(what)
+	if InCombatLockdown() then
+		ns.Print("In combat; type it again when the fight is over.")
+		return false
+	end
+	if not ns.profile or not Layout.HasGamepadSlots() then
+		return false
+	end
+	warned[ns.profile] = nil
+	if what == "save" then
+		if self:Record("by hand", true) then
+			ns.Print(("Profile %s: what your bars hold now is written down."):format(ns.profile.name))
+			return true
+		end
+		ns.Print("Not now: the talents are switching. Try again in a moment.")
+		return false
+	end
+	generation = generation + 1
+	waiting = false
+	local changed, missing = self:Restore()
+	ns.Print(("Profile %s: %d buttons put back%s."):format(ns.profile.name, changed - missing,
+		missing > 0 and (", %d could not be (a spell you do not have now, or an item or macro that is gone)"):format(missing) or ""))
+	ns.Refresh()
+	return true
+end
