@@ -336,6 +336,9 @@ Layout.COMMANDS = {
 Layout.CURSOR_COMMAND = "GAMEPADUNLOCKED_TOGGLECURSOR"
 Layout.CURSOR_ROLE = "cmd:" .. Layout.CURSOR_COMMAND
 Layout.PAGE_ROLES = { { "GAMEPADUNLOCKED_NEXTPAGE", "Next page", 1 }, { "GAMEPADUNLOCKED_PREVPAGE", "Previous page", -1 } }
+-- A page shown for as long as the button is held; let go, the bar is back on page 1. (From
+-- FreeControl 1.10.0, by Sky Truax.) The third field is the page.
+Layout.HOLD_ROLES = { { "GAMEPADUNLOCKED_HOLDPAGE2", "Hold for page 2", 2 }, { "GAMEPADUNLOCKED_HOLDPAGE3", "Hold for page 3", 3 } }
 Layout.RELEASE_ROLE_COMMAND = "GAMEPADUNLOCKED_RELEASELAYER"
 -- The two bar modifiers: held (or pressed, with Bars can be toggled on) for the LT and the RT bar,
 -- both for the RT + LT bar. Any button can be one; LT and RT are, out of the box.
@@ -361,6 +364,14 @@ function Layout.GetCommandSetting(command)
 	return SETTING_BY_COMMAND[command]
 end
 
+-- The page a command shows while its button is held, or nil for any other command.
+function Layout.GetHeldPage(command)
+	for _, hold in ipairs(Layout.HOLD_ROLES) do
+		if hold[1] == command then return hold[3] end
+	end
+	return nil
+end
+
 function Layout.IsCursorRole(role)
 	return role == Layout.CURSOR_ROLE
 end
@@ -378,6 +389,9 @@ for _, command in ipairs(Layout.COMMANDS) do
 end
 for _, command in ipairs(Layout.PAGE_ROLES) do
 	COMMAND_BY_NAME[command[1]] = { command[1], command[2], command[3] > 0 and "Role-PageNext" or "Role-PagePrev" }
+end
+for _, hold in ipairs(Layout.HOLD_ROLES) do
+	COMMAND_BY_NAME[hold[1]] = { hold[1], hold[2], "Role-PageHold" .. hold[3] }
 end
 for _, command in ipairs(Layout.MORE_JOBS) do
 	COMMAND_BY_NAME[command[1]] = command
@@ -616,8 +630,14 @@ function Layout.GetPageCount()
 	return math.max(1, math.min(ns.profile.pageCount, math.floor(gamepad.blocks / 4)))
 end
 
--- The page being shown.
+-- The page being shown. While a button holds one up the secure header has it; only a page that
+-- was turned to is the profile's.
 function Layout.GetPage()
+	local header = ns.Bindings and ns.Bindings.header
+	local held = header and header:GetAttribute("fc-held-page")
+	if held then
+		return held
+	end
 	local page = ns.profile.page
 	return page <= Layout.GetPageCount() and page or 1
 end

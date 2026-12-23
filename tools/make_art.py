@@ -764,6 +764,8 @@ ROLES = {
     "Party4": ((230, 106, 88), draw_pips(4)),
     "PageNext": ((136, 112, 232), draw_page_next),
     "PagePrev": ((186, 112, 214), draw_page_prev),
+    "PageHold2": ((74, 132, 232), draw_pips(2)),
+    "PageHold3": ((176, 96, 224), draw_pips(3)),
     "Chat": ((84, 168, 228), draw_chat),
     "Phrases": ((228, 152, 80), draw_phrases),
     "Invite": ((92, 190, 104), draw_invite),
@@ -889,7 +891,9 @@ def blur_px(img, radius):
 
 
 def logo():
-    return ring_logo(G * SS, 2)
+    """The addon's icon in the game: its own logo (make_logo.py), the same as on the store page."""
+    import make_logo
+    return make_logo.logo(G * SS)
 
 
 def drawings(supersample=None):

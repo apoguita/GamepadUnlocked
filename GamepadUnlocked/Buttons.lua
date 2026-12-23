@@ -344,7 +344,7 @@ function ShowTooltip(button)
 		button.UpdateTooltip = (refresh or fc.isMacro) and ShowTooltip or nil
 	else
 		GameTooltip:SetText(Layout.GetButtonName(fc.set, fc.index), 0.37, 0.84, 1)
-		GameTooltip:AddLine("Empty. Drop a spell, item or macro here.", 1, 1, 1, true)
+		GameTooltip:AddLine("Empty. Drop a spell, item, macro or mount here.", 1, 1, 1, true)
 		GameTooltip:Show()
 		button.UpdateTooltip = nil
 	end
@@ -682,6 +682,8 @@ local function RoleTooltip(widget)
 		GameTooltip:AddLine(Layout.GetCommandInfo(command), 1, 1, 1, true)
 		if command == Layout.CURSOR_COMMAND then
 			GameTooltip:AddLine(("Press it to bring the mouse pointer out, and again to put it away. The right stick moves the pointer; %s."):format(ns.Mouse:DescribeClicks()), 0.8, 0.8, 0.8, true)
+		elseif Layout.GetHeldPage(command) then
+			GameTooltip:AddLine("Hold to switch pages. Let go to return to page 1.", 0.8, 0.8, 0.8, true)
 		elseif Layout.GetCommandForm(command) then
 			GameTooltip:AddLine("This button changes to that stance or form.", 0.8, 0.8, 0.8, true)
 		end
@@ -943,6 +945,7 @@ local handed = {}
 function Buttons:Assign()
 	Layout.Prepare()
 	local header = ns.Bindings.header
+	ns.Bindings:ClearPageHolds() -- a changed binding may never send the release
 	for name in pairs(handed) do
 		header:SetAttribute(name, nil)
 	end

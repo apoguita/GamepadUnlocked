@@ -152,7 +152,7 @@ end
 
 local function SlotText(slot)
 	if not (slot and GetActionInfo) then return nil, nil end
-	local kind, id = GetActionInfo(slot)
+	local kind, id, subKind = GetActionInfo(slot)
 	if ns.IsSealed(kind) or ns.IsSealed(id) then return nil, nil end
 	local texture = GetActionTexture and GetActionTexture(slot)
 	if kind == "spell" and type(id) == "number" then
@@ -163,7 +163,8 @@ local function SlotText(slot)
 		local name = C_ActionBar.GetActionText and C_ActionBar.GetActionText(slot)
 		return (type(name) == "string" and not ns.IsSealed(name) and name ~= "") and name or "Macro", texture
 	elseif kind then
-		return tostring(kind), texture
+		local mount = not ns.IsSealed(subKind) and ns.Mounts.GetActionSpell(kind, id, subKind)
+		return mount and C_Spell.GetSpellName(mount) or tostring(kind), texture
 	end
 	return nil, nil
 end
@@ -629,12 +630,12 @@ function PadPage:OpenShown()
 	self:OpenPicker({
 		kicker = "Your controller", title = "Buttons shown",
 		lists = { { label = "Buttons", entries = function()
-			local list = {}
+			-- Adding comes first: it is the one entry that brings a new button, and at the end
+			-- of the list it was out of view, under the fourteen the game knows
+			local list = { { action = "add", name = "Add a button by pressing it..." }, { header = "Buttons" } }
 			for _, key in ipairs(Layout.GetExtraKeys(true)) do
 				list[#list + 1] = { action = key, name = Layout.GetKeyName(key) .. (Layout.IsKeyShown(key) and ": shown" or ": hidden") }
 			end
-			list[#list + 1] = { header = "More" }
-			list[#list + 1] = { action = "add", name = "Add a button by pressing it..." }
 			return list
 		end } },
 		onChoose = function(entry)

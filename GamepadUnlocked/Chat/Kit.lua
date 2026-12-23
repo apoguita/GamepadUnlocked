@@ -476,7 +476,7 @@ end
 -- marked = function(entry) (a cyan diamond), rows = 10, text = "..." (a
 -- notice under the title, the entries below it), chooseVerb }
 ---------------------------------------------------------------------------
-local PICK_ROW, PICK_HEAD = 32, 28
+local PICK_ROW, PICK_HEAD, MORE_H = 32, 28, 20
 
 function K.Picker(parent, width, host)
     local p = CK.NewFrame("Frame", nil, parent)
@@ -500,6 +500,24 @@ function K.Picker(parent, width, host)
     p.rows = {}
     -- In the right margin, beside the entries
     p.bar = K.ScrollBar(p)
+    -- Over the first entry and under the last, while the list is longer than
+    -- the window: an arrow and how many entries are out of view that way, so a
+    -- list that goes on is seen to go on
+    local function more(up)
+        local m = CK.NewFrame("Frame", nil, p)
+        m:SetSize(width - 24, MORE_H)
+        m.text = K.Text(m, 13, C.title)
+        m.text:SetPoint("CENTER", 8, 0)
+        m.tri = m:CreateTexture(nil, "OVERLAY")
+        m.tri:SetTexture(TEX .. "ck_tri")
+        if up then m.tri:SetTexCoord(0, 1, 1, 0) end
+        m.tri:SetSize(11, 11)
+        m.tri:SetVertexColor(C.title[1], C.title[2], C.title[3])
+        m.tri:SetPoint("RIGHT", m.text, "LEFT", -6, 0)
+        m:Hide()
+        return m
+    end
+    p.moreUp, p.moreDown = more(true), more(false)
     p:SetScript("OnMouseWheel", function(self, delta) self:Move(-delta * 3) end)
     p:Hide()
 
@@ -705,6 +723,10 @@ function K.Picker(parent, width, host)
             top = top - self.text:GetStringHeight() - 12
         end
         local max = self:Rows()
+        -- A list longer than the window keeps a line over its entries for the
+        -- "more above" arrow, so the entries do not jump when it comes and goes
+        local long = #self.entries > max
+        if long then top = top - MORE_H end
         local y = top
         local shown = 0
         for i = 1, max + 1 do
@@ -736,6 +758,22 @@ function K.Picker(parent, width, host)
             end
         end
         for i = max + 2, #self.rows do self.rows[i]:Hide() end
+        -- How many entries (section titles not counted) are out of view each way
+        local above, below = 0, 0
+        for i, e in ipairs(self.entries) do
+            if not e.header then
+                if i <= self.offset then above = above + 1
+                elseif i > self.offset + shown then below = below + 1 end
+            end
+        end
+        self.moreUp:ClearAllPoints()
+        self.moreUp:SetPoint("BOTTOMLEFT", self, "TOPLEFT", 12, top)
+        self.moreUp.text:SetText(("%d more above"):format(above))
+        self.moreUp:SetShown(long and above > 0)
+        self.moreDown:ClearAllPoints()
+        self.moreDown:SetPoint("TOPLEFT", self, "TOPLEFT", 12, y - 2)
+        self.moreDown.text:SetText(("%d more below"):format(below))
+        self.moreDown:SetShown(long and below > 0)
         self.bar:ClearAllPoints()
         self.bar:SetPoint("TOPRIGHT", self, "TOPRIGHT", -4, top)
         self.bar:SetHeight(math.max(1, math.min(max * PICK_ROW, self:GetHeight() + top - 12)))

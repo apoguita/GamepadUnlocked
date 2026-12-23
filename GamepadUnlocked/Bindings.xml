@@ -5,6 +5,9 @@
 	     addon needs it binds itself. -->
 	<Binding name="CLICK GamepadUnlockedPageNext:LeftButton" category="Gamepad Unlocked"/>
 	<Binding name="CLICK GamepadUnlockedPagePrev:LeftButton" category="Gamepad Unlocked"/>
+	<!-- A page shown while the button is held (Layout.HOLD_ROLES). -->
+	<Binding name="CLICK GamepadUnlockedPageHold2:LeftButton" category="Gamepad Unlocked"/>
+	<Binding name="CLICK GamepadUnlockedPageHold3:LeftButton" category="Gamepad Unlocked"/>
 	<Binding name="CLICK GamepadUnlockedLayerRelease:LeftButton" category="Gamepad Unlocked"/>
 	<!-- Stepping through the party: next, previous, first and last (Layout.PARTY_JOBS). -->
 	<Binding name="CLICK GamepadUnlockedPartyNext:LeftButton" category="Gamepad Unlocked"/>

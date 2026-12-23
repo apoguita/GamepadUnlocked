@@ -868,7 +868,7 @@ def controls():
     # The pager hangs under the bottom set, so that set's words go below it, and it gets a few of its own.
     px, py = bars.pager_centre(ox, oy)
     callout("Hold LT + RT", "8 action slots", cx3, cy3 + half + 112)
-    text(canvas, (px + LAYOUT["pager"]["plate"][0] * bars.k / 2 + 22, py), "three pages of buttons", 24, SOFT, "Medium", "lm")
+    text(canvas, (px + LAYOUT["pager"]["plate"][0] * bars.k / 2 + 22, py), "pages of buttons", 24, SOFT, "Medium", "lm")
 
     text(canvas, (W / 2, H - 98), "Drop spells, items and macros onto any slot · Gamepad UI mode stays off", 29, WHITE, "Medium")
     text(canvas, (W / 2, H - 46), "Diagram drawn from the addon's own artwork, with every slot empty. Not a screenshot.", 21, DIM, "Medium")

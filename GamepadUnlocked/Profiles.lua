@@ -10,8 +10,8 @@ local _, ns = ...
 -- loaded by hand, from the settings window or by a button with the Next profile job.
 --
 -- Slots can only be filled outside a fight and through the cursor, as a hand would. A spell, an
--- item and a macro can be picked up that way; a slot holding anything else is left as it is. That
--- is a limit of the game: a profile loads, and a page or a version is added or removed, out of
+-- item, a macro and a mount can be picked up that way; a slot holding anything else is left as it
+-- is. That is a limit of the game: a profile loads, and a page or a version is added or removed, out of
 -- combat only. Turning pages and changing stance, which only point the buttons at other slots,
 -- work in a fight.
 local Profiles = {}
@@ -39,7 +39,7 @@ local busy = false    -- slots are being moved by this file: what changes is not
 -- false for nothing, { kind, id } for something that can be put back, "keep" for something that
 -- cannot, and nil when the game will not say just now.
 local function Read(slot)
-	local kind, id = GetActionInfo(slot)
+	local kind, id, subKind = GetActionInfo(slot)
 	if kind == nil then
 		return false
 	elseif ns.IsSealed(kind) or ns.IsSealed(id) then
@@ -54,6 +54,11 @@ local function Read(slot)
 	elseif (kind == "spell" or kind == "item") and type(id) == "number" then
 		return { kind, id }
 	end
+	-- A mount is written down as the spell that summons it.
+	local mount = not ns.IsSealed(subKind) and ns.Mounts.GetActionSpell(kind, id, subKind)
+	if mount then
+		return { "spell", mount }
+	end
 	return "keep"
 end
 
@@ -67,6 +72,7 @@ end
 local function Pickup(held)
 	local kind, id = held[1], held[2]
 	if kind == "spell" then
+		if ns.Mounts.Pickup(id) then return true end
 		local pickup = C_Spell and C_Spell.PickupSpell or PickupSpell
 		if pickup then pickup(id) end
 	elseif kind == "item" then

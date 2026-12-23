@@ -1296,7 +1296,7 @@ test("the Key Bindings screen lists the page and release bindings", function()
 		truthy(_G["BINDING_NAME_" .. name], "with a name to show: " .. name)
 	end
 	table.sort(names)
-	eq(table.concat(names, " | "), "CLICK GamepadUnlockedChatToggle:LeftButton | CLICK GamepadUnlockedGroupAccept:LeftButton | CLICK GamepadUnlockedGroupInvite:LeftButton | CLICK GamepadUnlockedGroupInviteOrRequest:LeftButton | CLICK GamepadUnlockedGroupLeave:LeftButton | CLICK GamepadUnlockedGroupMenu:LeftButton | CLICK GamepadUnlockedGroupRequest:LeftButton | CLICK GamepadUnlockedLayerRelease:LeftButton | CLICK GamepadUnlockedLootGreed:LeftButton | CLICK GamepadUnlockedLootNeed:LeftButton | CLICK GamepadUnlockedLootPass:LeftButton | CLICK GamepadUnlockedPageNext:LeftButton | CLICK GamepadUnlockedPagePrev:LeftButton | CLICK GamepadUnlockedPartyFirst:LeftButton | CLICK GamepadUnlockedPartyLast:LeftButton | CLICK GamepadUnlockedPartyNext:LeftButton | CLICK GamepadUnlockedPartyPlace1:LeftButton | CLICK GamepadUnlockedPartyPlace2:LeftButton | CLICK GamepadUnlockedPartyPlace3:LeftButton | CLICK GamepadUnlockedPartyPlace4:LeftButton | CLICK GamepadUnlockedPartyPrev:LeftButton | CLICK GamepadUnlockedPhrasesToggle:LeftButton | CLICK GamepadUnlockedSettingsToggle:LeftButton | CLICK GamepadUnlockedWheel1:LeftButton | CLICK GamepadUnlockedWheel2:LeftButton | CLICK GamepadUnlockedWheel3:LeftButton | CLICK GamepadUnlockedWheel4:LeftButton | CLICK GamepadUnlockedWheel5:LeftButton | CLICK GamepadUnlockedWheel6:LeftButton", "page buttons, layer release, the eight party buttons and the two for the chat")
+	eq(table.concat(names, " | "), "CLICK GamepadUnlockedChatToggle:LeftButton | CLICK GamepadUnlockedGroupAccept:LeftButton | CLICK GamepadUnlockedGroupInvite:LeftButton | CLICK GamepadUnlockedGroupInviteOrRequest:LeftButton | CLICK GamepadUnlockedGroupLeave:LeftButton | CLICK GamepadUnlockedGroupMenu:LeftButton | CLICK GamepadUnlockedGroupRequest:LeftButton | CLICK GamepadUnlockedLayerRelease:LeftButton | CLICK GamepadUnlockedLootGreed:LeftButton | CLICK GamepadUnlockedLootNeed:LeftButton | CLICK GamepadUnlockedLootPass:LeftButton | CLICK GamepadUnlockedPageHold2:LeftButton | CLICK GamepadUnlockedPageHold3:LeftButton | CLICK GamepadUnlockedPageNext:LeftButton | CLICK GamepadUnlockedPagePrev:LeftButton | CLICK GamepadUnlockedPartyFirst:LeftButton | CLICK GamepadUnlockedPartyLast:LeftButton | CLICK GamepadUnlockedPartyNext:LeftButton | CLICK GamepadUnlockedPartyPlace1:LeftButton | CLICK GamepadUnlockedPartyPlace2:LeftButton | CLICK GamepadUnlockedPartyPlace3:LeftButton | CLICK GamepadUnlockedPartyPlace4:LeftButton | CLICK GamepadUnlockedPartyPrev:LeftButton | CLICK GamepadUnlockedPhrasesToggle:LeftButton | CLICK GamepadUnlockedSettingsToggle:LeftButton | CLICK GamepadUnlockedWheel1:LeftButton | CLICK GamepadUnlockedWheel2:LeftButton | CLICK GamepadUnlockedWheel3:LeftButton | CLICK GamepadUnlockedWheel4:LeftButton | CLICK GamepadUnlockedWheel5:LeftButton | CLICK GamepadUnlockedWheel6:LeftButton", "page buttons, layer release, the eight party buttons and the two for the chat")
 	eq(GetBindingName(ns.Bindings.PAGE_COMMANDS.next), "Gamepad Unlocked: next page", "named")
 	eq(GetBindingName(ns.Bindings.PAGE_COMMANDS.prev), "Gamepad Unlocked: previous page", "both of them")
 end)
@@ -4383,6 +4383,148 @@ test("a new empty profile empties the slots, and loading the first one back fill
 	eq(Holds(181), 51, "Main's spell is back")
 end)
 
+-- A mount of the journal, with the spell that summons it.
+local function Mount(mount, spell, name)
+	M.mounts[mount] = { name = name, spell = spell }
+	M.mountList[#M.mountList + 1] = mount
+	M.spellNames[spell] = name
+end
+
+test("a mount on a slot is there again after another profile was loaded in between", function()
+	Mount(6, 458, "Brown Horse")
+	M.spellNames[150544] = "Summon Random Favorite Mount"
+	M.actions[181] = { texture = "mount 6", mount = 6 }
+	M.actions[182] = { texture = "mount random", mount = 268435455 }
+	Load()
+	M.pickupRemoves = true
+	ns.Profiles:Load(ns.Profiles:Create("Tank"))
+	eq(M.actions[181], nil, "the other profile's slot is empty")
+	ns.Profiles:Load(1)
+	eq(M.actions[181] and M.actions[181].mount, 6, "the horse is back")
+	eq(M.actions[182] and M.actions[182].mount, 268435455, "and the random favorite")
+	eq(ns.profile.unfilled, nil, "nothing was left unfilled")
+end)
+
+test("a mount the journal's filter hides is put back by its spell", function()
+	Mount(6, 458, "Brown Horse")
+	M.actions[181] = { texture = "mount 6", mount = 6 }
+	Load()
+	M.pickupRemoves = true
+	M.mountList = {}
+	ns.Profiles:Load(ns.Profiles:Create("Tank"))
+	ns.Profiles:Load(1)
+	eq(Holds(181), 458, "summoned by its spell")
+end)
+
+test("a mount keeps its slot through a talent switch, and goes along when its page is copied", function()
+	Mount(6, 458, "Brown Horse")
+	M.actions[189] = { texture = "mount 6", mount = 6 }
+	M.slotsPerGroup = true
+	Load()
+	M.Advance(1)
+	M.pickupRemoves = true
+	ns.Profiles:AddPage(1)
+	eq(M.actions[221] and M.actions[221].mount, 6, "page 2's copy has it")
+	M.SwitchTalentGroup(2)
+	M.Advance(1)
+	eq(M.actions[189] and M.actions[189].mount, 6, "the same profile on the other talents: still there")
+end)
+
+test("a mount dropped on a wheel's slot is summoned by name, and dragged off is a mount again", function()
+	Mount(6, 458, "Brown Horse")
+	Load()
+	ns.Wheel:Apply()
+	SlashCmdList.GAMEPADUNLOCKED("wheel 1")
+	local slot = ns.Wheel.ring.slots[2]
+	C_MountJournal.Pickup(1)
+	slot:GetScript("OnReceiveDrag")(slot)
+	eq(ns.Wheel:GetRole(1, 2), "spell:458", "kept as its spell")
+	eq(_G.GamepadUnlockedWheel1:GetAttribute("fc-value-2"), "/cast Brown Horse", "cast by name")
+	slot:GetScript("OnDragStart")(slot)
+	eq((GetCursorInfo()), "mount", "on the cursor as the journal has it")
+	ClearCursor()
+	M.SetCursor({ kind = "mount", mount = 999 })
+	slot:GetScript("OnReceiveDrag")(slot)
+	eq(ns.Wheel:GetRole(1, 2), "none", "one the game does not know is refused")
+	ClearCursor()
+end)
+
+-- Three pages, page 1 shown, LB holding page 2 up and RB page 3.
+local function PageHolds()
+	Load()
+	ns.Profiles:AddPage()
+	ns.Profiles:AddPage()
+	ns.Layout.SetExtraRole("PADLSHOULDER", "cmd:GAMEPADUNLOCKED_HOLDPAGE2")
+	ns.Layout.SetExtraRole("PADRSHOULDER", "cmd:GAMEPADUNLOCKED_HOLDPAGE3")
+	ns.Refresh()
+end
+local PAGE1, PAGE2, PAGE3 = "189 190 191 192 193 194 195 196", "221 222 223 224 225 226 227 228", "253 254 255 256 257 258 259 260"
+
+test("Hold for page 2: up while the button is down, in a fight; let go is page 1, and it is never saved", function()
+	PageHolds()
+	M.EnterCombat()
+	M.KeyDown("PADLSHOULDER")
+	eq(Slots(1), PAGE2, "page 2 at once")
+	eq(KeySlots(1), PAGE2, "and its keys cast it")
+	eq(ns.Layout.GetPage(), 2, "the page shown")
+	eq(ns.profile.page, 1, "not the profile's")
+	M.Tap("PADLTRIGGER")
+	M.KeyDown("PADRSHOULDER")
+	eq(Slots(1), PAGE3, "the last press wins")
+	M.KeyUp("PADRSHOULDER")
+	eq(Slots(1), PAGE2, "the other is still held")
+	M.KeyUp("PADLSHOULDER")
+	eq(Slots(1), PAGE1, "both let go")
+	eq(ns.Layout.GetPage(), 1, "page 1")
+	M.LeaveCombat()
+end)
+
+test("Hold for page 2 from another page returns to page 1; the page arrows wait while one is held", function()
+	PageHolds()
+	SlashCmdList.GAMEPADUNLOCKED("page 3")
+	eq(ns.profile.page, 3, "turned to page 3")
+	M.KeyDown("PADLSHOULDER")
+	M.MouseClick(M.frames.GamepadUnlockedPageNext)
+	eq(Slots(1), PAGE2, "an arrow does nothing meanwhile")
+	M.KeyUp("PADLSHOULDER")
+	eq(Slots(1), PAGE1, "page 1")
+	eq(ns.profile.page, 1, "remembered")
+end)
+
+test("a page hold does nothing without that page, and a button whose job changes page by page lets go too", function()
+	Load()
+	ns.Profiles:AddPage()
+	ns.Layout.SetExtraRole("PADRSHOULDER", "cmd:GAMEPADUNLOCKED_HOLDPAGE3")
+	ns.Layout.SetExtraScope("PADLSHOULDER", true, false)
+	ns.Layout.SetExtraRole("PADLSHOULDER", "cmd:GAMEPADUNLOCKED_HOLDPAGE2", 1)
+	ns.Layout.SetExtraRole("PADLSHOULDER", "cmd:JUMP", 2)
+	ns.Refresh()
+	M.Tap("PADRSHOULDER")
+	eq(Slots(1), PAGE1, "there is no page 3")
+	M.KeyDown("PADLSHOULDER")
+	eq(Slots(1), PAGE2, "held")
+	M.KeyUp("PADLSHOULDER")
+	eq(Slots(1), PAGE1, "let go")
+end)
+
+test("a page held up as a window takes the controller, or as a setting changes, goes back to page 1", function()
+	PageHolds()
+	M.KeyDown("PADLSHOULDER")
+	ns.Bindings:Suspend()
+	eq(Slots(1), PAGE1, "back when the bar lets go of its buttons")
+	M.KeyUp("PADLSHOULDER")
+	ns.Bindings:Resume()
+	eq(Slots(1), PAGE1, "and the late release changes nothing")
+	M.KeyDown("PADLSHOULDER")
+	ns.Refresh()
+	eq(Slots(1), PAGE1, "a refresh")
+	M.KeyUp("PADLSHOULDER")
+	M.KeyDown("PADLSHOULDER")
+	eq(Slots(1), PAGE2, "and it works the next time")
+	M.KeyUp("PADLSHOULDER")
+	eq(ns.Wheel:CanHold("GAMEPADUNLOCKED_HOLDPAGE2"), false, "a wheel's slot cannot hold one")
+end)
+
 test("a copied profile starts with the same buttons and is independent after", function()
 	Spell(51, "Fireball")
 	Put(189, 51)
@@ -4809,6 +4951,22 @@ test("Profile tab: Primary < profile > goes through the profiles available to it
 	M.SwitchTalentGroup(1)
 	M.Advance(1)
 	eq(ns.profile.name, "Tank", "switching back to Primary in the game loads the one chosen")
+end)
+
+test("settings window: Buttons shown lists adding first, and a list longer than its window says how many more", function()
+	Load()
+	SlashCmdList.GAMEPADUNLOCKED("")
+	PointAt("shown")
+	M.Tap("PAD1")
+	local picker = PadPage().picker
+	eq(picker.entries[1].action, "add", "Add a button by pressing it... is the first entry")
+	eq(picker.index, 1, "and pointed at")
+	truthy(picker.moreDown:IsShown(), "the list goes on: the more-below line is shown")
+	eq(picker.moreUp:IsShown(), false, "nothing above yet")
+	for _ = 1, #picker.entries do M.Tap("PADDDOWN") end
+	truthy(picker.moreUp:IsShown(), "at the end: the more-above line is shown")
+	eq(picker.moreDown:IsShown(), false, "and nothing below")
+	SlashCmdList.GAMEPADUNLOCKED("")
 end)
 
 test("settings window: buttons the controller lacks can be shown, and a key added by pressing it", function()

@@ -140,7 +140,8 @@ Everything is organized the way the game's own controller bars are: **Profile â€
 - **Pages:** a profile has as many pages as you want, as far as the controller's slots go (five,
   or four with room for more stance versions). Each page is 32 buttons of its own, with jobs of
   its own. The small plate under the RT + LT bar shows the page and its arrows turn it; any button
-  can be given *Next page* or *Previous page*. Pages turn in a fight.
+  can be given *Next page* or *Previous page*, or *Hold for page 2* or *Hold for page 3*, which
+  show that page while held and return to page 1. Pages turn in a fight.
 - **Bars on and off:** any of the four bars can be turned off, page by page. A bar that is off is
   hidden and its buttons do nothing while it is held.
 - **Stances and forms:** for a Warrior, a Druid or a Rogue, any bar of any page can have a

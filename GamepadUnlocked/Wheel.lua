@@ -255,8 +255,8 @@ local function LineFor(command)
 	if Wheel.MACROS[command] then
 		return Wheel.MACROS[command]
 	end
-	if Layout.GetCommandWheel(command) or command == Layout.CURSOR_COMMAND then
-		return nil -- a wheel, and the pointer, which wants the stick the wheel has
+	if Layout.GetCommandWheel(command) or command == Layout.CURSOR_COMMAND or Layout.GetHeldPage(command) then
+		return nil -- a wheel, the pointer, which wants the stick the wheel has, and a page held: a slot is no button to hold
 	end
 	local how, target = ns.Bindings:GetRoleBinding("cmd:" .. command)
 	if how == "click" then
@@ -384,7 +384,8 @@ function Wheel.IndexFor(x, y, size)
 	return math.floor(((math.deg(math.atan2(x, y)) + sector / 2) % 360) / sector) + 1
 end
 
--- What the cursor carries, as a slot's content: a spell, an item or a macro; nil for anything else.
+-- What the cursor carries, as a slot's content: a spell, an item, a macro or a mount (as the spell
+-- that summons it); nil for anything else.
 local function CursorRole()
 	local kind, a, _, d = GetCursorInfo()
 	if kind == "spell" then
@@ -395,6 +396,9 @@ local function CursorRole()
 	elseif kind == "macro" and a then
 		local name = GetMacroInfo(a)
 		return name and ("macro:" .. name)
+	elseif kind == "mount" then
+		local spell = ns.Mounts.GetSpell(a)
+		return spell and ("spell:%d"):format(spell)
 	end
 	return nil
 end
@@ -444,7 +448,7 @@ function Wheel:Highlight(index)
 	if index then
 		ring.label:SetText(self:GetSlotLabel(self.current, index))
 	elseif self.editing then
-		ring.label:SetText("Drop a spell, item or macro on a slot, or click one to give it a job")
+		ring.label:SetText("Drop a spell, item, macro or mount on a slot, or click one to give it a job")
 	else
 		ring.label:SetText("")
 	end
@@ -455,7 +459,7 @@ local function SlotTooltip(widget)
 	GameTooltip:SetOwner(widget, "ANCHOR_RIGHT")
 	GameTooltip:SetText(Wheel:GetSlotLabel(wheel, widget.index), 1, 1, 1)
 	GameTooltip:AddLine(Wheel:GetSlotName(wheel, widget.index), 0.37, 0.84, 1)
-	GameTooltip:AddLine("Drop a spell, item or macro here, drag it off to take it away, or click to give the slot a job.", 0.6, 0.6, 0.6, true)
+	GameTooltip:AddLine("Drop a spell, item, macro or mount here, drag it off to take it away, or click to give the slot a job.", 0.6, 0.6, 0.6, true)
 	GameTooltip:Show()
 end
 
@@ -467,7 +471,7 @@ local function Drop(widget)
 	end
 	local role = CursorRole()
 	if not role then
-		ns.Print("A wheel's slot takes a spell, an item or a macro.")
+		ns.Print("A wheel's slot takes a spell, an item, a macro or a mount.")
 		return
 	end
 	ClearCursor()
@@ -482,7 +486,9 @@ local function Lift(widget)
 	end
 	local kind, value = Parse(Wheel:GetRole(Wheel.current, widget.index))
 	if kind == "spell" and C_Spell.PickupSpell then
-		C_Spell.PickupSpell(tonumber(value))
+		if not ns.Mounts.Pickup(tonumber(value)) then
+			C_Spell.PickupSpell(tonumber(value))
+		end
 	elseif kind == "item" and C_Item.PickupItem then
 		C_Item.PickupItem(tonumber(value))
 	elseif kind == "macro" and PickupMacro then

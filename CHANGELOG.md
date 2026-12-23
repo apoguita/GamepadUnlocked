@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.0.8
+
+- **Fixed: mounts no longer vanish from your bars.** A mount on a slot was lost when you went to
+  another profile and back, could be lost when you switched talents, and was left out when a page
+  was copied. A mount that is already gone has to be put back once. The mount handling is from
+  FreeControl 1.10.7, by Sky Truax.
+- A mount can be dropped on a wheel's slot, the journal's *Summon Random Favorite Mount* too, and
+  the settings window shows a mount by its name.
+- **New: *Hold for page 2* and *Hold for page 3***, two jobs for any button. The page is up while
+  you hold the button, in a fight too, and letting go returns to page 1. From FreeControl 1.10.0,
+  by Sky Truax.
+- The addon has its own icon in the addon list, on the minimap button and in the settings window:
+  the controller with the open padlock, as on the store page.
+
 ## 1.0.7
 
 - **Fixed: the Interact button could stop picking targets without a word.** It needs the game's

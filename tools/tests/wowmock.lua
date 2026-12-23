@@ -1290,7 +1290,9 @@ function GetActionInfo(slot)
 	local a = valid(slot)
 	if not a then return nil end
 	local kind, id, subKind = "spell", a.spell or slot, "spell"
-	if a.item then
+	if a.mount then
+		kind, id, subKind = "summonmount", a.mount, nil
+	elseif a.item then
 		kind, id, subKind = "item", a.item, nil
 	elseif a.macro then
 		kind, id, subKind = "macro", a.macro, nil
@@ -1414,6 +1416,13 @@ function PlaceAction(slot)
 		M.secure = 0
 		M.Fire("ACTIONBAR_SLOT_CHANGED", slot)
 		M.secure = depth
+	elseif type(carried) == "table" and carried.kind == "mount" then
+		M.actions[slot] = { texture = "mount " .. carried.mount, mount = carried.mount }
+		setCursor(nil)
+		local depth = M.secure
+		M.secure = 0
+		M.Fire("ACTIONBAR_SLOT_CHANGED", slot)
+		M.secure = depth
 	else
 		setCursor(nil)
 	end
@@ -1422,14 +1431,45 @@ function ClearCursor() setCursor(nil) end
 function GetCursorInfo()
 	if type(M.cursor) == "table" and M.cursor.kind == "item" then return "item", M.cursor.item end
 	if type(M.cursor) == "table" and M.cursor.kind == "macro" then return "macro", M.cursor.index end
+	if type(M.cursor) == "table" and M.cursor.kind == "mount" then return "mount", M.cursor.mount end
 	if type(M.cursor) == "table" and M.cursor.kind == "slot" then
 		local a = M.cursor.action
+		if a.mount then return "mount", a.mount end
 		if a.item then return "item", a.item end
 		return "spell", nil, nil, a.spell
 	end
 	if type(M.cursor) == "table" then return M.cursor.kind, nil, nil, M.cursor.spell end
 	return M.cursor
 end
+
+-- The mount journal: M.mounts[mount id] = { name =, spell = }, and M.mountList, the mount ids it
+-- lists just now, in its order. Its button for a random favorite mount goes by a number of its
+-- own, picked up as place 0.
+M.mounts, M.mountList = {}, {}
+C_MountJournal = {
+	GetMountInfoByID = function(mount)
+		assert(type(mount) == "number", "GetMountInfoByID needs a mount's number")
+		local known = M.mounts[mount]
+		if not known then return end
+		return known.name, known.spell, "mount " .. mount
+	end,
+	GetMountFromSpell = function(spell)
+		for mount, known in pairs(M.mounts) do
+			if known.spell == spell then return mount end
+		end
+		return nil
+	end,
+	GetNumDisplayedMounts = function() return #M.mountList end,
+	GetDisplayedMountInfo = function(index) return C_MountJournal.GetMountInfoByID(M.mountList[index]) end,
+	Pickup = function(index)
+		if M.combat and insecure() then error("BLOCKED: C_MountJournal.Pickup in combat", 2) end
+		if index == 0 then
+			setCursor({ kind = "mount", mount = 268435455 })
+		elseif M.mountList[index] then
+			setCursor({ kind = "mount", mount = M.mountList[index] })
+		end
+	end,
+}
 
 -- The spell book. One skill line holds everything in M.book.
 C_SpellBook = {

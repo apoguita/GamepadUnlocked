@@ -44,6 +44,7 @@ local function RoleEntries(extra)
 		for _, job in ipairs(Layout.MODIFIER_JOBS) do Add("cmd:" .. job[1], job[2]) end
 	end
 	for _, command in ipairs(Layout.PAGE_ROLES) do Add("cmd:" .. command[1], command[2]) end
+	for _, hold in ipairs(Layout.HOLD_ROLES) do Add("cmd:" .. hold[1], hold[2]) end
 	Add("cmd:" .. Layout.RELEASE_ROLE_COMMAND, "Back to the Main bar")
 	Add("cmd:" .. Layout.SWITCH_PROFILE_COMMAND, "Switch profile (the next on this talents' list)")
 	Header("Game")

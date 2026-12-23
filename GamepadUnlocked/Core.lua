@@ -699,11 +699,18 @@ end
 
 -- Called by the secure header (in combat too) each time it has pointed the buttons at their
 -- slots, with the page they now show. The page is remembered for the next login.
+-- A page held up is not: a reload with the button still down must not leave it selected.
+local pageShown
 function ns.OnPageShown(page)
 	ns.Bars:OnPageChanged(page)
 	local profile = ns.profile
-	if profile.page ~= page and page <= profile.pageCount then
-		profile.page = page
+	local kept = ns.Bindings.header:GetAttribute("fc-held-page") and 1 or page
+	local turned = profile.page ~= kept and kept <= profile.pageCount
+	if turned then
+		profile.page = kept
+	end
+	if turned or pageShown ~= page then
+		pageShown = page
 		-- A button's job belongs to the page: the pictures of the jobs follow it. (Which button
 		-- is a job and which a slot was changed by the secure header already.)
 		ns.Buttons:UpdateRoleWidgets()

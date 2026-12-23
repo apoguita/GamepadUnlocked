@@ -278,7 +278,7 @@ local PAGE_ONCLICK = [=[
 	end
 	local header = self:GetFrameRef("fc-header")
 	local pages = header:GetAttribute("fc-pages") or 1
-	if pages < 2 or not header:GetAttribute("fc-enabled") then
+	if pages < 2 or not header:GetAttribute("fc-enabled") or header:GetAttribute("fc-held-page") then
 		return
 	end
 	local page = (header:GetAttribute("fc-page") or 1) + self:GetAttribute("fc-step")
@@ -288,6 +288,32 @@ local PAGE_ONCLICK = [=[
 		page = pages
 	end
 	header:SetAttribute("fc-page", page)
+	header:RunAttribute("fc-assign")
+]=]
+
+-- Restricted snippet, self = a button that holds a page up (fc-hold: which). The last press wins;
+-- letting go of either leaves the other's page up if that one is still held. A release with no
+-- press before it (the bar was switched off and on in between) is passed over.
+--   on the header:  fc-held-<page>  set while that page's button is down
+--                   fc-held-page    the page held up now, nil for none
+local HOLD_PAGE_ONCLICK = [=[
+	local header = self:GetFrameRef("fc-header")
+	local page = self:GetAttribute("fc-hold")
+	if not header:GetAttribute("fc-enabled") or page > (header:GetAttribute("fc-pages") or 1) then
+		return
+	end
+	local flag = "fc-held-" .. page
+	if down then
+		if header:GetAttribute(flag) then return end
+		header:SetAttribute(flag, 1)
+	else
+		if not header:GetAttribute(flag) then return end
+		header:SetAttribute(flag, nil)
+		local other = page == 2 and 3 or 2
+		page = header:GetAttribute("fc-held-" .. other) and other or nil
+	end
+	header:SetAttribute("fc-held-page", page)
+	header:SetAttribute("fc-page", page or 1)
 	header:RunAttribute("fc-assign")
 ]=]
 
@@ -444,6 +470,15 @@ _G["BINDING_NAME_" .. Bindings.MOUSE_COMMAND] = "Gamepad Unlocked: mouse pointer
 _G["BINDING_NAME_" .. Bindings.RELEASE_COMMAND] = "Gamepad Unlocked: back to the Main bar"
 _G["BINDING_NAME_" .. Bindings.PAGE_COMMANDS.next] = "Gamepad Unlocked: next page"
 _G["BINDING_NAME_" .. Bindings.PAGE_COMMANDS.prev] = "Gamepad Unlocked: previous page"
+-- The buttons that hold a page up (Layout.HOLD_ROLES): [the role's name] = the click.
+Bindings.HOLD_COMMANDS = {}
+local IS_HOLD_COMMAND = {}
+for _, hold in ipairs(Layout.HOLD_ROLES) do
+	local command = ("CLICK GamepadUnlockedPageHold%d:LeftButton"):format(hold[3])
+	Bindings.HOLD_COMMANDS[hold[1]] = command
+	IS_HOLD_COMMAND[command] = true
+	_G["BINDING_NAME_" .. command] = "Gamepad Unlocked: " .. hold[2]:lower()
+end
 -- The wheels (Wheel.lua): a secure button each, bound as a click like the rest. [the role's
 -- name] = the click; the button is GamepadUnlockedWheel1, 2, ...
 Bindings.WHEEL_COMMANDS = {}
@@ -723,7 +758,7 @@ function Bindings:IsOwnCommand(command)
 	return command == self.PAGE_COMMANDS.next or command == self.PAGE_COMMANDS.prev
 		or command == self.MOUSE_COMMAND or command == self.RELEASE_COMMAND
 		or IS_PARTY_COMMAND[command] == true or IS_WHEEL_COMMAND[command] == true or IS_CHAT_COMMAND[command] == true
-		or IS_GROUP_COMMAND[command] == true or IS_LOOT_COMMAND[command] == true
+		or IS_HOLD_COMMAND[command] == true or IS_GROUP_COMMAND[command] == true or IS_LOOT_COMMAND[command] == true
 end
 
 -- What a setting's job does on a press: the setting goes to its next value. Bars can be toggled changes
@@ -785,6 +820,15 @@ function Bindings:Create()
 		button:SetFrameRef("fc-header", header)
 		button:SetAttribute("_onclick", PAGE_ONCLICK)
 		self.pageButtons[step] = button
+	end
+	self.holdButtons = {}
+	for _, job in ipairs(Layout.HOLD_ROLES) do
+		local hold = CreateFrame("Button", "GamepadUnlockedPageHold" .. job[3], header, "SecureHandlerClickTemplate")
+		hold:RegisterForClicks("AnyDown", "AnyUp")
+		hold:SetFrameRef("fc-header", header)
+		hold:SetAttribute("fc-hold", job[3])
+		hold:SetAttribute("_onclick", HOLD_PAGE_ONCLICK)
+		self.holdButtons[job[1]] = hold
 	end
 
 	self.triggers = {}
@@ -1072,6 +1116,7 @@ function Bindings:GetRoleBinding(role, proxy)
 	elseif Layout.GetCommandWheel(command) then
 		return "click", "GamepadUnlockedWheel" .. Layout.GetCommandWheel(command)
 	elseif kind == "cmd" then
+		if self.holdButtons[command] then return "click", self.holdButtons[command]:GetName() end
 		if self.partyButtons[command] then return "click", self.partyButtons[command]:GetName() end
 		if self.CHAT_BUTTONS[command] then return "click", self.CHAT_BUTTONS[command] end
 		if self.groupButtons[command] then return "click", self.groupButtons[command]:GetName() end
@@ -1210,6 +1255,18 @@ function Bindings:Apply()
 	header:Execute([[ self:RunAttribute("fc-apply") ]])
 end
 
+-- Out of combat. Forgets the pages being held up: a binding that changes, or a window that takes
+-- the controller, may never let the release through. Returns true when one was up.
+function Bindings:ClearPageHolds()
+	local header = self.header
+	local held = header:GetAttribute("fc-held-page") ~= nil
+	for _, job in ipairs(Layout.HOLD_ROLES) do
+		header:SetAttribute("fc-held-" .. job[3], nil)
+	end
+	header:SetAttribute("fc-held-page", nil)
+	return held
+end
+
 -- Out of combat. Gives every key back to the player's own bindings. A button the player bound
 -- to the mouse button themselves is one of those, and still goes by the mouse mode setting.
 function Bindings:Clear()
@@ -1220,6 +1277,11 @@ function Bindings:Clear()
 	header:SetAttribute("fc-l", nil)
 	header:SetAttribute("fc-r", nil)
 	header:SetAttribute("fc-before-triggers", nil)
+	if self:ClearPageHolds() then
+		-- What is shown goes back to page 1, as when the button is let go.
+		header:SetAttribute("fc-page", 1)
+		header:Execute([[ self:RunAttribute("fc-assign") ]])
+	end
 	ClearOverrideBindings(header)
 end
 
