@@ -150,7 +150,7 @@ local MANAGED = {
 	{ "SoftTargetInteractArc", function(db) return db.softInteract and db.interactReach and "1" or nil end },
 	{ "SoftTargetInteractRange", function(db) return db.softInteract and db.interactReach and "20" or nil end },
 	{ "SoftTargetIconGameObject", function(db) return db.softInteract and db.interactReach and "1" or nil end },
-	-- While the character's auto attack is swinging, Interact stays on the enemy and leaves the
+	-- While the character's auto attack is swinging (or the wand Interact fires is), Interact stays on the enemy and leaves the
 	-- corpses, ore and NPCs nearby alone: looting or skinning one would stop the attack. The moment
 	-- the swing stops (the enemy died) the player's own value is back, and Interact loots, skins
 	-- and talks again, even with the next enemy already targeted, which the game does by itself
@@ -215,7 +215,8 @@ function CVars:Apply()
 end
 
 -- Auto attack started or stopped (PLAYER_ENTER_COMBAT and PLAYER_LEAVE_COMBAT are the swing's
--- events, not the fight's). Only SoftTargetWithLocked follows, which may change in a fight.
+-- events, not the fight's), or the wand did, where Interact shoots it (Bindings.lua). Only
+-- SoftTargetWithLocked follows, which may change in a fight.
 CVars.swinging = false
 local LOCK = "SoftTargetWithLocked"
 
@@ -239,11 +240,27 @@ function CVars:SetSwinging(swinging)
 	end
 end
 
+local melee, shooting = false, false
 ns.On("PLAYER_ENTER_COMBAT", function()
+	melee = true
 	CVars:SetSwinging(true)
 end)
 ns.On("PLAYER_LEAVE_COMBAT", function()
-	CVars:SetSwinging(false)
+	melee = false
+	CVars:SetSwinging(shooting)
+end)
+-- A hunter's Auto Shot raises these too; it is not Interact's, and changes nothing.
+ns.On("START_AUTOREPEAT_SPELL", function()
+	if ns.Bindings:GetWandSpell() then
+		shooting = true
+		CVars:SetSwinging(true)
+	end
+end)
+ns.On("STOP_AUTOREPEAT_SPELL", function()
+	if shooting then
+		shooting = false
+		CVars:SetSwinging(melee)
+	end
 end)
 
 -- Interact picks nothing by itself unless the game's "Enable Interact Key" is on, and nothing on

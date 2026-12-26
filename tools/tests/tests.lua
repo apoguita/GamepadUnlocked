@@ -1172,6 +1172,60 @@ test("a reply starts in the text, and what only a click can confirm is left to t
 	eq(#ns.GetProblems(), 0, "no errors")
 end)
 
+test("with a wand equipped Interact shoots an enemy; everything else stays the game's Interact", function()
+	local ranged, kinds = 100, { [100] = 19, [200] = 2 } -- a wand, a bow
+	GetInventoryItemID = function(_, slot) return slot == 18 and ranged or nil end
+	local instant, name = C_Item.GetItemInfoInstant, C_Spell.GetSpellName
+	C_Item.GetItemInfoInstant = function(item) return item, "", "", "", 0, 2, kinds[item] end
+	C_Spell.GetSpellName = function(spell) return spell == 5019 and "Shoot" or name(spell) end
+	Load()
+	eq(Binding("PAD3"), "cmd:INTERACTTARGET", "nobody targeted: Interact")
+	M.EnterCombat()
+	M.targetHarm = true
+	M.RunDrivers()
+	eq(Binding("PAD3"), "click:GamepadUnlockedWand1", "an enemy targeted, in a fight: shoot")
+	eq(GamepadUnlockedWand1:GetAttribute("macrotext"), "/cast !Shoot", "and a second press does not stop it")
+	M.Fire("START_AUTOREPEAT_SPELL")
+	eq(M.cvars.SoftTargetWithLocked, "0", "shooting: stays on the enemy")
+	M.Fire("PLAYER_LEAVE_COMBAT")
+	eq(M.cvars.SoftTargetWithLocked, "0", "the swing's end is not the wand's")
+	M.Fire("STOP_AUTOREPEAT_SPELL")
+	eq(M.cvars.SoftTargetWithLocked, "1", "the wand stopped")
+	M.softInteract = { harm = true, dead = true }
+	M.RunDrivers()
+	eq(Binding("PAD3"), "cmd:INTERACTTARGET", "a corpse nearby: loot")
+	M.softInteract = {}
+	M.RunDrivers()
+	eq(Binding("PAD3"), "cmd:INTERACTTARGET", "someone to talk to")
+	M.targetHarm, M.softInteract = false, { harm = true }
+	M.RunDrivers()
+	eq(Binding("PAD3"), "click:GamepadUnlockedWand2", "only an enemy nearby: target it and shoot")
+	M.softInteract = nil
+	M.RunDrivers()
+	eq(Binding("PAD3"), "cmd:INTERACTTARGET", "nothing again")
+	M.targetHarm = true
+	M.RunDrivers()
+	ranged = 200
+	M.Fire("PLAYER_EQUIPMENT_CHANGED", 18, false)
+	eq(Binding("PAD3"), "click:GamepadUnlockedWand1", "a swap in a fight waits")
+	M.LeaveCombat()
+	eq(Binding("PAD3"), "cmd:INTERACTTARGET", "a bow: the game's own attack")
+	ranged = 100
+	M.Fire("PLAYER_EQUIPMENT_CHANGED", 18, false)
+	eq(Binding("PAD3"), "click:GamepadUnlockedWand1", "the wand back")
+	ns.db.interactWand = false
+	ns.RequestRefresh()
+	eq(Binding("PAD3"), "cmd:INTERACTTARGET", "the setting off")
+	ns.db.interactWand = true
+	ns.RequestRefresh()
+	eq(Binding("PAD3"), "click:GamepadUnlockedWand1", "and on")
+	SlashCmdList.GAMEPADUNLOCKED("off")
+	eq(#M.drivers, 0, "switched off: nothing is followed")
+	eq(Binding("PAD3"), nil, "and the button is let go")
+	eq(#ns.GetProblems(), 0, "no errors")
+	GetInventoryItemID, C_Item.GetItemInfoInstant, C_Spell.GetSpellName = nil, instant, name
+end)
+
 test("the Interact button shows what a press would do: attack, or the game's picture for the thing in reach", function()
 	local drawn = {} -- [unit] = the picture the game has for it
 	SetUnitCursorTexture = function(texture, unit)

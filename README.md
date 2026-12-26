@@ -167,7 +167,9 @@ Everything is organized the way the game's own controller bars are: **Profile â€
 - **Interact:** X runs the game's Interact command with "Enable Interact Key" behaviour switched
   on, so it loots the corpse next to you, talks to the NPC in front of you or opens the chest, and
   attacks your target when there is nothing to interact with. While your auto attack is swinging
-  it stays on the enemy.
+  it stays on the enemy. With a wand equipped (warlock, mage, priest) it shoots the enemy with the
+  wand instead of attacking with the staff; *Interact shoots your wand* in the settings turns that
+  off.
 - **Mouse mode:** press Y (the button that wears Gamepad Unlocked's mascot, a little black dog that
   is half chihuahua, half beetle) and the right stick steers the mouse pointer. Click the left
   stick for the left mouse button (hold it to drag a spell onto the bar) and the right stick for

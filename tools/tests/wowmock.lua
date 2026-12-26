@@ -1172,7 +1172,9 @@ end
 -- What a macro condition list comes to right now: the value after the first clause whose
 -- conditions all hold. Only the conditions the tests need are modelled; any other is an error,
 -- so that a condition this model cannot judge is never quietly taken for false.
-local function conditionHolds(condition)
+-- [@softinteract]: M.softInteract = nil or { harm =, dead = }; any other unit is the target.
+local function conditionHolds(condition, unit)
+	local soft = unit == "softinteract" and (M.softInteract or {})
 	local negated = condition:match("^no(.+)$")
 	local name, argument = (negated or condition):match("^(%a+):?(.*)$")
 	local holds
@@ -1187,10 +1189,12 @@ local function conditionHolds(condition)
 		holds = M.stealthed
 	elseif name == "combat" then
 		holds = M.combat
+	elseif name == "exists" and soft then
+		holds = M.softInteract ~= nil
 	elseif name == "harm" then
-		holds = M.targetHarm
+		if soft then holds = soft.harm else holds = M.targetHarm end
 	elseif name == "dead" then
-		holds = M.targetDead
+		if soft then holds = soft.dead else holds = M.targetDead end
 	else
 		error("mock does not model the macro condition [" .. condition .. "]")
 	end
@@ -1206,7 +1210,9 @@ function SecureCmdOptionParse(options)
 		end
 		local all = true
 		for condition in conditions:gmatch("[^,%s]+") do
-			all = all and conditionHolds(condition)
+			if condition:sub(1, 1) ~= "@" then
+				all = all and conditionHolds(condition, conditions:match("@(%a+)"))
+			end
 		end
 		if all then return value end
 	end

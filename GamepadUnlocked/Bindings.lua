@@ -44,6 +44,11 @@ ns.Bindings = Bindings
 --   fc-ov-<name>-count, fc-ov-<name>-key-<n>, fc-ov-<name>-target-<n>
 --   fc-ov-<name>-off     set while that window is switched off: its button opens nothing
 --   fc-ov-last           the one bound last time, whose keys are let go when it closes
+--
+-- With a wand equipped, a button that is Interact shoots while an enemy is what it would act on
+-- (state-fc-wand, see WAND_CONDITION). The buttons that are Interact right now are noted, so that
+-- only they are bound again when that changes:
+--   fc-interacts, fc-interact-<n>    how many, and each one's key
 local APPLY = [=[
 	local set = self:GetAttribute("fc-locked-set") or 0
 	if not self:GetAttribute("fc-toggle-layers") then
@@ -76,6 +81,7 @@ local APPLY = [=[
 			id = id .. "-" .. form
 		end
 		local off = self:GetAttribute("fc-off-" .. page .. "-" .. set)
+		local interacts = 0
 		for i = 1, 8 do
 			local key = self:GetAttribute("fc-key-" .. i)
 			local kind, target = "click", "GamepadUnlockedNoAction"
@@ -90,6 +96,10 @@ local APPLY = [=[
 				self:SetBindingClick(true, key, target, "LeftButton")
 			elseif kind == "cmd" then
 				self:SetBinding(true, key, target)
+				if target == "INTERACTTARGET" then
+					interacts = interacts + 1
+					self:SetAttribute("fc-interact-" .. interacts, key)
+				end
 			elseif key ~= clickLeft and key ~= clickRight then
 				self:ClearBinding(key)
 			end
@@ -117,10 +127,16 @@ local APPLY = [=[
 				self:SetBindingClick(true, key, target, "LeftButton")
 			elseif kind == "cmd" then
 				self:SetBinding(true, key, target)
+				if target == "INTERACTTARGET" then
+					interacts = interacts + 1
+					self:SetAttribute("fc-interact-" .. interacts, key)
+				end
 			elseif key ~= clickLeft and key ~= clickRight then
 				self:ClearBinding(key)
 			end
 		end
+		self:SetAttribute("fc-interacts", interacts)
+		self:RunAttribute("fc-wand")
 
 		for side = 1, 2 do
 			local key = self:GetAttribute("fc-click-" .. side)
@@ -154,6 +170,37 @@ local APPLY = [=[
 
 	self:SetAttribute("fc-set", set)
 	self:CallMethod("GamepadUnlocked_OnSet", set)
+]=]
+
+-- The game's Interact command starts the melee attack on an enemy, which for a warlock, mage or
+-- priest is their staff. With a wand equipped, the button shoots instead. No click can run the
+-- Interact command, so the key itself goes over: to a secure button that shoots while Interact
+-- would attack, and back to the game's command for everything else.
+--
+-- What a press would act on, in Interact's own order: the thing nearby (a corpse, a person, an
+-- object) comes first and stays the game's; then the target, then an enemy nearby.
+--   0  the game's Interact    1  shoot the target    2  target the enemy nearby and shoot it
+local WAND_CONDITION = "[@softinteract,exists,dead] 0; [@softinteract,exists,noharm] 0; "
+	.. "[@target,harm,nodead] 1; [@softinteract,harm,nodead] 2; 0"
+
+-- Restricted snippet, self = header. Binds the buttons that are Interact by that answer. It runs
+-- at the end of APPLY's jobs and when the answer changes, in a fight too. While a window has the
+-- controller nothing is touched: APPLY runs again when it closes.
+local WAND = [=[
+	local wand = tonumber(self:GetAttribute("state-fc-wand")) or 0
+	for n = 1, self:GetAttribute("fc-interacts") or 0 do
+		local key = self:GetAttribute("fc-interact-" .. n)
+		if wand > 0 then
+			self:SetBindingClick(true, key, "GamepadUnlockedWand" .. wand, "LeftButton")
+		else
+			self:SetBinding(true, key, "INTERACTTARGET")
+		end
+	end
+]=]
+local WAND_ONSTATE = [=[
+	if self:GetAttribute("fc-enabled") and not self:GetAttribute("fc-overlay") then
+		self:RunAttribute("fc-wand")
+	end
 ]=]
 
 -- A press toggles its bar. For a two-modifier press, compare against the bar that was selected
@@ -790,6 +837,17 @@ function Bindings:Create()
 	self.header = header
 	header:SetAttribute("fc-apply", APPLY)
 	header:SetAttribute("fc-assign", ASSIGN)
+	header:SetAttribute("fc-wand", WAND)
+	header:SetAttribute("_onstate-fc-wand", WAND_ONSTATE)
+	-- The two buttons that shoot (WAND_CONDITION); WatchWand gives them their lines.
+	self.wandButtons = {}
+	for index = 1, 2 do
+		local wand = CreateFrame("Button", "GamepadUnlockedWand" .. index, header, "SecureActionButtonTemplate")
+		wand:RegisterForClicks("AnyDown", "AnyUp")
+		wand:SetAttribute("useOnKeyDown", true)
+		wand:SetAttribute("type", "macro")
+		self.wandButtons[index] = wand
+	end
 	-- The form the character is in changed: the state driver registered by Buttons:Assign said so.
 	header:SetAttribute("_onstate-fc-form", [[ self:RunAttribute("fc-assign") ]])
 	for _, set in ipairs(Layout.SETS) do
@@ -1154,6 +1212,56 @@ for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "GROUP_ROSTER_UPDATE", "PLAYER
 	end)
 end
 
+-- The wand's Shoot, where Interact is to use it: a wand is in the ranged slot and the setting is
+-- on. Only a class that can use a wand can equip one, so the class is not asked for; a bow or a
+-- gun is left to the game's Interact.
+local SHOOT_SPELL = 5019 -- Shoot, the wand's
+local RANGED_SLOT = 18
+local WEAPON, WAND_KIND = 2, 19 -- item class and subclass
+local wandSpell
+
+function Bindings:GetWandSpell()
+	return wandSpell
+end
+
+local function FindWandSpell()
+	local item = ns.db.interactWand and GetInventoryItemID and GetInventoryItemID("player", RANGED_SLOT)
+	if not item or ns.IsSealed(item) then
+		return nil
+	end
+	local _, _, _, _, _, class, kind = C_Item.GetItemInfoInstant(item)
+	return class == WEAPON and kind == WAND_KIND and C_Spell.GetSpellName(SHOOT_SPELL) and SHOOT_SPELL or nil
+end
+
+-- Out of combat. Has the header follow what Interact would act on while there is a wand to shoot.
+-- The "!" keeps a second press from stopping the wand.
+function Bindings:WatchWand()
+	local header = self.header
+	wandSpell = FindWandSpell()
+	if wandSpell then
+		local shoot = "/cast !" .. C_Spell.GetSpellName(wandSpell)
+		self.wandButtons[1]:SetAttribute("macrotext", shoot)
+		self.wandButtons[2]:SetAttribute("macrotext", "/target [@softinteract]\n" .. shoot)
+		RegisterStateDriver(header, "fc-wand", WAND_CONDITION)
+	else
+		UnregisterStateDriver(header, "fc-wand")
+		header:SetAttribute("state-fc-wand", 0)
+	end
+end
+
+-- Another wand, or none any more. A swap in a fight counts from the end of it.
+for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_EQUIPMENT_CHANGED" }) do
+	ns.On(event, function()
+		ns.RunOutOfCombat("wand", function()
+			local header = Bindings.header
+			if header and header:GetAttribute("fc-enabled") and FindWandSpell() ~= wandSpell then
+				Bindings:WatchWand()
+				ns.Buttons:UpdateInteractCues()
+			end
+		end)
+	end)
+end
+
 -- Attributes handed over last time, so that ones no longer wanted are taken away.
 local handed = {}
 
@@ -1251,6 +1359,8 @@ function Bindings:Apply()
 	header:SetAttribute("fc-r", nil)
 	header:SetAttribute("fc-before-triggers", nil)
 	if ns.Chat and ns.Chat.DefineOverlays then ns.Chat:DefineOverlays() end
+	header:SetAttribute("fc-interacts", 0) -- the old ones may have another job now
+	self:WatchWand()
 	header:SetAttribute("fc-enabled", true)
 	header:Execute([[ self:RunAttribute("fc-apply") ]])
 end
@@ -1273,6 +1383,7 @@ function Bindings:Clear()
 	local header = self.header
 	TellMouseMode(header)
 	header:SetAttribute("fc-enabled", nil)
+	UnregisterStateDriver(header, "fc-wand")
 	header:SetAttribute("fc-locked-set", nil)
 	header:SetAttribute("fc-l", nil)
 	header:SetAttribute("fc-r", nil)

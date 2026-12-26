@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.9
+
+- **New: Interact shoots your wand.** With a wand equipped, the Interact button shoots an enemy
+  instead of running up to hit it with your staff, and shows the wand's icon while it would. Pressing
+  it again does not stop the wand. Without a wand it attacks as before, and looting, talking and
+  using things are unchanged. To turn it off: *Interact shoots your wand* (Settings, General).
+
 ## 1.0.8
 
 - **Fixed: mounts no longer vanish from your bars.** A mount on a slot was lost when you went to

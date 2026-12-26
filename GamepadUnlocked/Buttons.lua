@@ -777,10 +777,10 @@ end
 
 local function AttackIcon()
 	local get = C_Spell and C_Spell.GetSpellTexture or GetSpellTexture
-	return get and get(ATTACK_SPELL) or "Interface\\Icons\\Ability_MeleeDamage"
+	return get and get(ns.Bindings:GetWandSpell() or ATTACK_SPELL) or "Interface\\Icons\\Ability_MeleeDamage"
 end
 
--- "attack", "thing" (the game drew its picture into fc.cue) or nil for nothing to show.
+-- "attack" (the wand's icon where a press shoots), "thing" (the game drew its picture into fc.cue) or nil for nothing to show.
 local function InteractCue(fc)
 	if ns.CVars.swinging and ns.db and ns.db.softInteract then
 		return "attack"
