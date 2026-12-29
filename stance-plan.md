@@ -75,7 +75,8 @@ depend on this table: it asks the game which stance bar is up and follows the an
 | Rogue | Stealth | Stealth | One changing set. Stealth itself should not vanish while stealthed. |
 | Priest | Shadowform | Shadowform | One changing set. |
 | Paladin | Auras, which the game lists on its stance bar | None | Nothing changes. An aura can still have a button of its own. |
-| Hunter, Mage, Shaman, Warlock | none | none | Nothing. |
+| Warlock | none; the demon that is out counts as one (since 1.0.9) | none | The addon follows the demon itself, with `[pet:<family>]`. |
+| Hunter, Mage, Shaman | none | none | Nothing. |
 
 The two classes with more than one stance are the Warrior and the Druid, and they pull in
 different directions. The Druid is in no form most of the time and steps into one; the Warrior

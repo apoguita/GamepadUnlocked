@@ -44,11 +44,12 @@ local pageRemoveAsked
 local pageViewed
 
 -- What the game calls what changes a class's bar: a Druid's forms, a Warrior's stances, a
--- Rogue's Stealth. Nil for every other class, which is shown nothing of it.
+-- Rogue's Stealth, a Warlock's demons. Nil for every other class, which is shown nothing of it.
 local CLASS_FORMS = {
 	DRUID = { title = "Forms", one = "form", with = "with forms", each = "in each of your forms", while_ = "while you are in that form" },
 	WARRIOR = { title = "Stances", one = "stance", with = "with stances", each = "in each of your stances", while_ = "while you are in that stance" },
 	ROGUE = { title = "Stealth", one = "Stealth", with = "in Stealth", each = "in Stealth", while_ = "while you are in Stealth" },
+	WARLOCK = { title = "Demons", one = "demon", with = "with demons", each = "for each of your demons", while_ = "while that demon is out" },
 }
 local function ClassForms()
 	local _, class = UnitClass("player")

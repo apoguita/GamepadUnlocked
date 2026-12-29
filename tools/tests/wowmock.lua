@@ -1011,7 +1011,7 @@ end
 function IsKeyDown(key) return M.down[key] or false end
 
 -- Who is there, for ordinary code: the same answer the restricted environment gives.
-function UnitExists(unit) return unit == "player" or (M.units ~= nil and M.units[unit] == true) end
+function UnitExists(unit) return unit == "player" or (unit == "pet" and M.pet ~= nil) or (M.units ~= nil and M.units[unit] == true) end
 
 -- Lets time pass: runs the OnUpdate script of every visible frame that has one.
 function M.Advance(seconds)
@@ -1185,6 +1185,8 @@ local function conditionHolds(condition, unit)
 		for wanted in argument:gmatch("[^/]+") do
 			holds = holds or tonumber(wanted) == M.form
 		end
+	elseif name == "pet" then -- by the family's name in the client's language, or any with none given
+		holds = M.pet ~= nil and (argument == "" or M.pet.name == argument)
 	elseif name == "stealth" then
 		holds = M.stealthed
 	elseif name == "combat" then
@@ -1209,7 +1211,8 @@ function SecureCmdOptionParse(options)
 			return (clause:match("^%s*(.-)%s*$"))
 		end
 		local all = true
-		for condition in conditions:gmatch("[^,%s]+") do
+		for condition in conditions:gmatch("[^,]+") do -- a family's name may have spaces in it
+			condition = condition:match("^%s*(.-)%s*$")
 			if condition:sub(1, 1) ~= "@" then
 				all = all and conditionHolds(condition, conditions:match("@(%a+)"))
 			end
@@ -1495,6 +1498,12 @@ C_SpellBook = {
 		assert(bank == 0, "mock only has the player's spell book")
 		return M.book[index] ~= nil and M.book[index].low == true
 	end,
+	IsSpellKnown = function(spell)
+		for _, item in ipairs(M.book) do
+			if item.spell == spell then return true end
+		end
+		return false
+	end,
 	PickupSpellBookItem = function(index, bank)
 		if M.combat and insecure() then error("BLOCKED: PickupSpellBookItem in combat", 2) end
 		if M.refusePickup then return end
@@ -1670,6 +1679,20 @@ function CastShapeshiftForm(index)
 		return
 	end
 	M.Shapeshift(index)
+end
+
+-- A Warlock's demon comes out (its family's name and number), or none is out (nil).
+function M.Summon(name, family)
+	M.pet = name and { name = name, family = family } or nil
+	local depth = M.secure
+	M.secure = 0
+	M.Fire("UNIT_PET", "player")
+	M.secure = depth
+	M.RunDrivers()
+end
+function UnitCreatureFamily(unit)
+	assert(unit == "pet", "mock only knows the pet's family")
+	if M.pet then return M.pet.name, M.pet.family end
 end
 
 -- By name, for tests that read better that way: M.ShapeshiftTo("Cat Form"), M.ShapeshiftTo(nil).

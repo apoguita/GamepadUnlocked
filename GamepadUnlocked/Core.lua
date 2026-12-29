@@ -831,6 +831,7 @@ end
 -- whichever profile or character is loaded. A button that is not shown is not bound at all.
 --   shown[key] = true | false; absent means the button's default (Layout.EXTRA_KEYS)
 --   added = { key, ... }: keys the player added by pressing them (keyboard keys, unnamed buttons)
+-- And what the client calls a Warlock's demons (Layout.NoteDemon): demons[family number] = name
 local function SanitizeAccount(account)
 	if type(account.shown) ~= "table" then account.shown = {} end
 	for key, shown in pairs(account.shown) do
@@ -845,6 +846,10 @@ local function SanitizeAccount(account)
 		end
 	end
 	account.added = added
+	if type(account.demons) ~= "table" then account.demons = {} end
+	for family, name in pairs(account.demons) do
+		if type(family) ~= "number" or type(name) ~= "string" or name == "" then account.demons[family] = nil end
+	end
 end
 
 ns.On("ADDON_LOADED", function(_, name)

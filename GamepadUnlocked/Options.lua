@@ -275,6 +275,16 @@ end
 
 -- The stances or forms the game lists for this character, and which one it is in.
 local function DescribeForms()
+	if Layout.HasDemons() then
+		local names = {}
+		for _, form in ipairs(Layout.GetForms()) do names[#names + 1] = ("%s (form %d)"):format(form.name, form.index) end
+		local out = "none"
+		if UnitCreatureFamily and UnitExists("pet") then
+			local name, family = UnitCreatureFamily("pet")
+			out = (ns.IsSealed(name) or ns.IsSealed(family)) and "sealed just now" or ("%s, family %s"):format(tostring(name), tostring(family))
+		end
+		return ("Demons you can summon: %s. Out now: %s."):format(#names > 0 and table.concat(names, ", ") or "none found", out)
+	end
 	if not (GetNumShapeshiftForms and GetShapeshiftFormInfo) then
 		return nil
 	end

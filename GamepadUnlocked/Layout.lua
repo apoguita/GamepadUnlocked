@@ -677,7 +677,51 @@ end
 -- from the profile's), and shows it while the character is in that stance. Without one the bar
 -- stays as it is: the bar itself is what it is in every other stance, so a Warrior's Battle
 -- Stance needs no version. Other classes have nothing of the kind and spend nothing on it.
-local STANCE_CLASSES = { WARRIOR = true, DRUID = true, ROGUE = true }
+--   Warlock  no form of its own, but the demon that is out plays the same part: each demon the
+--            character can summon counts as a "form", known by its summoning spell
+local STANCE_CLASSES = { WARRIOR = true, DRUID = true, ROGUE = true, WARLOCK = true }
+
+-- The Warlock's demons, by the spell that summons each: { spell, family (the game's number for
+-- the kind of creature), name (that family's name in English) }. A demon's place in this list is
+-- its form number in the secure header, so new ones go at the end.
+local DEMONS = {
+	{ spell = 688, family = 23, name = "Imp" },
+	{ spell = 697, family = 16, name = "Voidwalker" },
+	{ spell = 712, family = 17, name = "Succubus" },
+	{ spell = 691, family = 15, name = "Felhunter" },
+	{ spell = 30146, family = 29, name = "Felguard" },
+}
+
+-- Whether this character's "forms" are the demons it summons.
+function Layout.HasDemons()
+	local _, class = UnitClass("player")
+	return class == "WARLOCK"
+end
+
+-- The macro condition [pet:...] goes by the family's name in the client's language. The game
+-- gives that name for a demon that is out, so it is noted then, for the whole account; until a
+-- demon has been out once in a client that is not in English, its bar does not follow it.
+local function DemonName(demon)
+	return ns.account and ns.account.demons[demon.family] or demon.name
+end
+
+-- Notes the name of the demon that is out, unless the game seals it just now.
+function Layout.NoteDemon()
+	if not (Layout.HasDemons() and UnitCreatureFamily and UnitExists("pet")) then
+		return
+	end
+	local name, family = UnitCreatureFamily("pet")
+	if ns.IsSealed(name) or ns.IsSealed(family) or type(name) ~= "string" or name == "" then
+		return
+	end
+	for _, demon in ipairs(DEMONS) do
+		if demon.family == family then ns.account.demons[family] = name end
+	end
+end
+
+local function KnowsSpell(spell)
+	return C_SpellBook and C_SpellBook.IsSpellKnown and C_SpellBook.IsSpellKnown(spell) or false
+end
 
 function Layout.HasStances()
 	local _, class = UnitClass("player")
@@ -685,15 +729,27 @@ function Layout.HasStances()
 end
 
 function Layout.GetFormSpell(index)
+	if Layout.HasDemons() then
+		return DEMONS[index] and DEMONS[index].spell
+	end
 	local _, _, _, spell = GetShapeshiftFormInfo(index)
 	if not ns.IsSealed(spell) and type(spell) == "number" then return spell end
 end
 
 -- The character's stances or forms that can have versions: { index, spell, name }, in the
--- game's order. Nothing for a class that has none of the kind.
+-- game's order; for a Warlock, the demons it can summon. Nothing for a class that has none of
+-- the kind.
 function Layout.GetForms()
 	local forms = {}
 	if not Layout.HasStances() then
+		return forms
+	end
+	if Layout.HasDemons() then
+		for index, demon in ipairs(DEMONS) do
+			if KnowsSpell(demon.spell) then
+				forms[#forms + 1] = { index = index, spell = demon.spell, name = DemonName(demon) }
+			end
+		end
 		return forms
 	end
 	for index = 1, math.min(Layout.GetNumForms(), Layout.NUM_FORM_COMMANDS) do
@@ -706,13 +762,28 @@ function Layout.GetForms()
 end
 
 -- Macro conditions for the secure header's form state: the number of the form the character is
--- in, 0 for none.
+-- in, 0 for none. For a Warlock, the number of the demon that is out.
 function Layout.GetFormCondition()
 	local parts = {}
+	if Layout.HasDemons() then
+		for index, demon in ipairs(DEMONS) do
+			parts[#parts + 1] = ("[pet:%s] %d"):format(DemonName(demon), index)
+		end
+		parts[#parts + 1] = "0"
+		return table.concat(parts, "; ")
+	end
 	for form = 1, Layout.NUM_FORM_COMMANDS do
 		parts[#parts + 1] = ("[form:%d] %d"):format(form, form)
 	end
 	parts[#parts + 1] = "0"
+	return table.concat(parts, "; ")
+end
+
+-- What the secure header has to be told again when it changes: which demons the character can
+-- summon, and what they are called.
+function Layout.GetDemonState()
+	local parts = { Layout.GetFormCondition() }
+	for _, form in ipairs(Layout.GetForms()) do parts[#parts + 1] = form.spell end
 	return table.concat(parts, "; ")
 end
 

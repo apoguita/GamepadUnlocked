@@ -2,6 +2,12 @@
 
 ## 1.0.9
 
+- **New: a Warlock's bars can change with the demon that is out**, the way a Druid's change with
+  forms: Imp, Voidwalker, Succubus, Felhunter and Felguard, each with buttons of its own, switching
+  in a fight too. Tick the bars under Profile, Pages (*changes with demons*). With no demon out the
+  bar is as it always was. Bumpers, paddles and the like can have a job per demon as well. In a
+  client that is not in English, each demon has to be summoned once, outside a fight, before the
+  bars know it.
 - **New: Interact shoots your wand.** With a wand equipped, the Interact button shoots an enemy
   instead of running up to hit it with your staff, and shows the wand's icon while it would. Pressing
   it again does not stop the wand. Without a wand it attacks as before, and looting, talking and

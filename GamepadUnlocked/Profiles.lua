@@ -680,7 +680,7 @@ function Profiles:SetBarFollowsForms(page, set, on)
 		if #missing == 0 then return true end
 		local used, blocks = Layout.GetBudget()
 		if used + #missing > blocks then
-			return false, ("Not enough room: this needs %d blocks of eight slots and %d are free. Make a page inactive, or untick another bar that changes with forms."):format(#missing, blocks - used)
+			return false, ("Not enough room: this needs %d blocks of eight slots and %d are free. Make a page inactive, or untick another bar that changes with %s."):format(#missing, blocks - used, Layout.HasDemons() and "demons" or "forms")
 		end
 		for _, spell in ipairs(missing) do
 			local ok, why = self:AddVersion(page, set, spell)

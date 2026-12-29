@@ -148,6 +148,8 @@ Everything is organized the way the game's own controller bars are: **Profile â€
   *version* of its own for a stance or form: eight buttons of its own, shown while you are in it,
   in a fight too. Without one the bar is the same in every stance, so Battle Stance or caster
   form needs nothing. A version starts as a copy of the bar. Other classes spend nothing on it.
+  For a **Warlock** the demon that is out plays the part of the form: Imp, Voidwalker, Succubus,
+  Felhunter, Felguard. With none out, the bar itself is shown.
 - **The buttons outside the bars:** the triggers, bumpers, stick clicks, Back and Start, and if
   your controller has them Share, Guide and the paddles. Any keyboard key, or whatever your
   controller's own software sends, can be added by pressing it. Each can have any job, including
@@ -242,7 +244,7 @@ line at the top is what you are editing, and A on each part opens a short list:
 - **Profile:** load another, make a new one (empty or a copy), rename, delete, tie it to a talent
   group.
 - **Page:** go to another page, add one (empty or a copy), remove it, and turn its bars on or off.
-- **Stance** (Warrior, Druid, Rogue): look at a stance, and add or remove this bar's version for it.
+- **Stance** (Warrior, Druid, Rogue; a Warlock's demons): look at a stance, and add or remove this bar's version for it.
 - **Buttons shown:** which buttons your controller has (the paddles are hidden out of the box), and
   *Add a button by pressing it*. A button that is not shown is not used at all.
 
@@ -406,7 +408,7 @@ the last block down, eight each, kept together by moving the last into the place
 `Buttons:Assign` hands the header every button's slot on every page and in every version, and every
 job as a binding; a restricted snippet then sets the buttons' `action` attribute and binds the keys.
 Three things run it: turning the page (a secure button, so a key bound to it works in combat), a
-state driver that reports the form (`[form:N]`), and a settings change. A profile is loaded by
+state driver that reports the form (`[form:N]`, or `[pet:Imp]` and so on for a Warlock), and a settings change. A profile is loaded by
 writing down what every slot holds and filling them from the other profile's record, through the
 cursor (`PickupSpell`, `PlaceAction`), outside combat.
 

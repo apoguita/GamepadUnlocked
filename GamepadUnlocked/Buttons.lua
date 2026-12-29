@@ -938,6 +938,9 @@ end
 -- Attributes handed over last time, so that ones no longer wanted are taken away.
 local handed = {}
 
+-- The Warlock's demons as the header was last told them (Layout.GetDemonState)
+local demonState
+
 -- Out of combat. Hands the secure header (Bindings.lua) the slot of every button on every page
 -- and in every stance version, which bars are off where, and has it point the buttons. From then
 -- on the header moves the buttons by itself whenever the page or the stance changes, fight or
@@ -978,6 +981,7 @@ function Buttons:Assign()
 	header:SetAttribute("fc-pages", pages)
 	header:SetAttribute("fc-page", Layout.GetPage())
 	-- The driver tells the header which form the character is in, at once and from then on.
+	demonState = Layout.HasDemons() and Layout.GetDemonState() or nil
 	if #forms > 0 then
 		RegisterStateDriver(header, "fc-form", Layout.GetFormCondition())
 	else
@@ -1091,6 +1095,28 @@ ns.On("UPDATE_SHAPESHIFT_FORMS", function()
 		ns.RunOutOfCombat("form-layout", function()
 			if ns.IsActive() then ns.Buttons:Assign() end
 		end)
+	end
+end)
+
+-- A Warlock's demons: one learned or lost (the spell book also comes a moment after login), or
+-- one seen for the first time, whose name the header goes by. Which demon is out is the state
+-- driver's business, in a fight too; this only keeps what it was told up to date.
+local function CheckDemons()
+	if not (Layout.HasDemons() and ns.IsBuilt() and ns.IsActive()) then
+		return
+	end
+	Layout.NoteDemon()
+	if Layout.GetDemonState() ~= demonState then
+		ns.RunOutOfCombat("refresh", ns.Refresh)
+	end
+end
+for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "SPELLS_CHANGED", "LEARNED_SPELL_IN_SKILL_LINE", "PLAYER_REGEN_ENABLED" }) do
+	ns.On(event, CheckDemons)
+end
+ns.On("UNIT_PET", function(_, unit)
+	if unit == "player" and Layout.HasDemons() then
+		CheckDemons()
+		C_Timer.After(1, CheckDemons) -- the game may not know the new demon's family yet
 	end
 end)
 

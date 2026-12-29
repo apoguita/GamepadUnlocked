@@ -141,6 +141,18 @@ local function FormLabel(spell)
 	return (FormName(spell):gsub(" Form$", ""))
 end
 
+-- Where a bar's own buttons show: "in Cat Form", or for a Warlock's demon "with your Imp"
+local function InForm(spell)
+	return (Layout.HasDemons() and "with your " or "in ") .. FormName(spell)
+end
+
+-- Why a bar shows nothing of its own in a form
+local function SameText(set, spell)
+	local demons = Layout.HasDemons()
+	return ("On this page, %s is the same %s as %s. To give it its own buttons %s, tick it under Profile, Pages."):format(Layout.GetSetName(set),
+		InForm(spell), demons and "without it" or "out of it", demons and "for your demons" or "in your forms")
+end
+
 -- What a spot of the grid shows: the slot it uses and its job
 function PadPage:GridState(index)
 	local page, spell = Layout.GetPage(), ViewSpell()
@@ -488,11 +500,12 @@ function PadPage:Detail()
 		local name = Layout.GetSetName(self.set)
 		local body
 		if not spell then
-			body = ("%s as it is out of any form. A shows it."):format(name)
+			body = ("%s as it is %s. A shows it."):format(name, Layout.HasDemons() and "with no demon out" or "out of any form")
 		elseif Layout.GetVersion(Layout.GetPage(), self.set, spell) then
-			body = ("%s has its own buttons in %s on this page, shown while you are in it. A shows them."):format(name, FormName(spell))
+			body = ("%s has its own buttons %s on this page, shown while %s. A shows them."):format(name, InForm(spell),
+				Layout.HasDemons() and "it is out" or "you are in it")
 		else
-			body = ("On this page, %s is the same in %s as out of it. To give it its own buttons in your forms, tick it under Profile, Pages."):format(name, FormName(spell))
+			body = SameText(self.set, spell)
 		end
 		return { title = FormName(spell), body = body }
 	elseif spot.kind == "subtab" then
@@ -517,7 +530,7 @@ function PadPage:Detail()
 		local title, icon, body
 		if spot.same then
 			title = "The bar itself"
-			body = ("On this page, %s is the same in %s as out of it. To give it its own buttons in your forms, tick it under Profile, Pages."):format(Layout.GetSetName(self.set), FormName(ViewSpell()))
+			body = SameText(self.set, ViewSpell())
 		elseif spot.off then
 			title = "Bar off"
 			body = "This bar is off on this page: its buttons are hidden and do nothing. Turn it on with A on the page at the top."
@@ -539,11 +552,13 @@ function PadPage:Detail()
 		local role = Layout.GetExtraRole(spot.key, nil, ViewSpell() or 0)
 		local kind = KindOf(role)
 		local perPage, perStance = Layout.GetExtraScope(spot.key)
-		local scope = (perPage and perStance) and "Its own on each page, in each stance."
-			or perPage and "Its own on each page." or perStance and "Its own in each stance."
-			or "The same on every page and in every stance."
+		local demons = Layout.HasDemons()
+		local each = demons and "with each demon" or "in each stance"
+		local scope = (perPage and perStance) and ("Its own on each page, %s."):format(each)
+			or perPage and "Its own on each page." or perStance and ("Its own %s."):format(each)
+			or ("The same on every page and %s."):format(demons and "with every demon" or "in every stance")
 		local hints = " X: per page " .. (perPage and "off" or "on") .. "."
-		if Layout.HasStances() then hints = hints .. " Y: per stance " .. (perStance and "off" or "on") .. "." end
+		if Layout.HasStances() then hints = hints .. (demons and " Y: per demon " or " Y: per stance ") .. (perStance and "off" or "on") .. "." end
 		return { kicker = Layout.GetKeyName(spot.key), icon = IconFor(role),
 			title = role and Layout.DescribeRole(role) or "Game key binding",
 			tag = KIND_NAME[kind], tagColor = KIND_COLOR[kind],
@@ -776,7 +791,11 @@ function PadPage:Help()
 			local perPage, perStance = Layout.GetExtraScope(spot.key)
 			hints[#hints + 1] = H({ "A" }, "Job", "A")
 			hints[#hints + 1] = H({ "X" }, perPage and "Same on all pages" or "Per page", "X")
-			if Layout.HasStances() then hints[#hints + 1] = H({ "Y" }, perStance and "Same in all stances" or "Per stance", "Y") end
+			if Layout.HasDemons() then
+				hints[#hints + 1] = H({ "Y" }, perStance and "Same with all demons" or "Per demon", "Y")
+			elseif Layout.HasStances() then
+				hints[#hints + 1] = H({ "Y" }, perStance and "Same in all stances" or "Per stance", "Y")
+			end
 		end
 	end
 	hints[#hints + 1] = H({ "LB", "RB" }, "Tab", "RB")
