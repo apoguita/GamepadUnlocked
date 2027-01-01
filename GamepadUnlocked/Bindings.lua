@@ -340,9 +340,12 @@ local PAGE_ONCLICK = [=[
 
 -- Restricted snippet, self = a button that holds a page up (fc-hold: which). The last press wins;
 -- letting go of either leaves the other's page up if that one is still held. A release with no
--- press before it (the bar was switched off and on in between) is passed over.
+-- press before it (the bar was switched off and on in between) is passed over. With the last of
+-- them let go the bar is back on the page it was on when the first went down. (From FreeControl
+-- 1.10.9, by Sky Truax; before, it was always page 1.)
 --   on the header:  fc-held-<page>  set while that page's button is down
 --                   fc-held-page    the page held up now, nil for none
+--                   fc-home-page    the page to go back to, nil while none is held
 local HOLD_PAGE_ONCLICK = [=[
 	local header = self:GetFrameRef("fc-header")
 	local page = self:GetAttribute("fc-hold")
@@ -353,6 +356,9 @@ local HOLD_PAGE_ONCLICK = [=[
 	if down then
 		if header:GetAttribute(flag) then return end
 		header:SetAttribute(flag, 1)
+		if not header:GetAttribute("fc-held-page") then
+			header:SetAttribute("fc-home-page", header:GetAttribute("fc-page") or 1)
+		end
 	else
 		if not header:GetAttribute(flag) then return end
 		header:SetAttribute(flag, nil)
@@ -360,7 +366,10 @@ local HOLD_PAGE_ONCLICK = [=[
 		page = header:GetAttribute("fc-held-" .. other) and other or nil
 	end
 	header:SetAttribute("fc-held-page", page)
-	header:SetAttribute("fc-page", page or 1)
+	header:SetAttribute("fc-page", page or header:GetAttribute("fc-home-page") or 1)
+	if not page then
+		header:SetAttribute("fc-home-page", nil)
+	end
 	header:RunAttribute("fc-assign")
 ]=]
 
@@ -863,10 +872,10 @@ function Bindings:Create()
 	-- Called from the snippets above for the parts that are not protected (glow, labels, badges,
 	-- the page number).
 	function header:GamepadUnlocked_OnSet(set)
-		ns.Bars:OnSetChanged(set)
+		ns.Doing("following the triggers", ns.Bars.OnSetChanged, ns.Bars, set)
 	end
 	function header:GamepadUnlocked_OnPage(page, form)
-		ns.OnPageShown(page, form)
+		ns.Doing("following a change of page or stance", ns.OnPageShown, page, form)
 	end
 
 	-- The two page buttons under the bar. Bars.lua made them and gave them their looks; what a
@@ -1374,6 +1383,7 @@ function Bindings:ClearPageHolds()
 		header:SetAttribute("fc-held-" .. job[3], nil)
 	end
 	header:SetAttribute("fc-held-page", nil)
+	header:SetAttribute("fc-home-page", nil)
 	return held
 end
 
@@ -1389,8 +1399,8 @@ function Bindings:Clear()
 	header:SetAttribute("fc-r", nil)
 	header:SetAttribute("fc-before-triggers", nil)
 	if self:ClearPageHolds() then
-		-- What is shown goes back to page 1, as when the button is let go.
-		header:SetAttribute("fc-page", 1)
+		-- What is shown goes back to the page the player was on, as when the button is let go.
+		header:SetAttribute("fc-page", Layout.GetPage())
 		header:Execute([[ self:RunAttribute("fc-assign") ]])
 	end
 	ClearOverrideBindings(header)

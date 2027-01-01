@@ -629,6 +629,163 @@ test("a console variable the player already had on is left alone", function()
 	eq(M.cvars.GamePadEnable, "1", "still on")
 end)
 
+test("leaving the game in the middle of a fight asks nothing the game refuses, and keeps what is owed", function()
+	Load()
+	eq(M.cvars.SoftTargetInteract, "3", "Interact on")
+	eq(M.cvars.SoftTargetInteractRange, "20.000000", "with the wider reach")
+	M.gameCVarRule = true
+	M.EnterCombat()
+	M.Fire("PLAYER_LOGOUT") -- a reload of the interface, or the game closed, with the fight still on
+	eq(#M.refusedCVars, 0, "nothing was asked that the game refuses: " .. table.concat(M.refusedCVars, ", "))
+	eq(#ns.GetProblems(), 0, "so there is no refusal to report")
+	eq(M.cvars.SoftTargetInteract, "3", "a guarded variable stays as it is: it cannot be put back now")
+	eq(M.cvars.SoftTargetInteractRange, "20.000000", "the other too")
+	eq(ns.db.cvarBackup.SoftTargetInteract, "1", "and the player's own value is not forgotten")
+	eq(ns.db.cvarBackup.SoftTargetInteractRange, "10.000000", "neither is this one")
+	eq(ns.db.cvarApplied.SoftTargetInteract, "3", "nor what it was changed to")
+	eq(M.cvars.interactKeyWarningTutorial, "0", "a variable the game does not guard goes back as before")
+	eq(M.cvars.GamePadEmulateShift, "PADLTRIGGER", "all of them")
+	eq(ns.db.cvarBackup.GamePadEmulateShift, nil, "with nothing left owing")
+
+	-- The next login, out of the fight. The game kept the two as they were left.
+	M.combat = false
+	M.Fire("ADDON_LOADED", "GamepadUnlocked")
+	M.Fire("PLAYER_LOGIN")
+	eq(M.cvars.SoftTargetInteract, "3", "still on")
+	eq(ns.db.cvarBackup.SoftTargetInteract, "1", "and the player's own value is still known")
+	SlashCmdList.GAMEPADUNLOCKED("off")
+	eq(M.cvars.SoftTargetInteract, "1", "so switching Gamepad Unlocked off puts it back")
+	eq(M.cvars.SoftTargetInteractRange, "10.000000", "and the reach")
+	eq(next(ns.db.cvarBackup), nil, "nothing left to restore")
+	eq(#ns.GetProblems(), 0, "and the game refused nothing on the way")
+end)
+
+test("a guarded console variable is not changed in a fight, and is when the fight ends", function()
+	Load()
+	M.gameCVarRule = true
+	M.EnterCombat()
+	ns.db.interactReach = false -- the wider reach is switched off: the variable is to go back
+	ns.db.frontTargeting = true -- and one the game does not guard is to change
+	ns.CVars:Apply()
+	eq(#M.refusedCVars, 0, "the game was asked nothing it refuses")
+	eq(M.cvars.SoftTargetInteractRange, "20.000000", "the guarded one waits")
+	eq(ns.db.cvarBackup.SoftTargetInteractRange, "10.000000", "with the player's own value kept")
+	eq(M.cvars.SoftTargetEnemyArc, "1", "the other is changed at once")
+	truthy(ns.CVars.waiting.SoftTargetInteractRange, "and the wait is noted")
+	local said = false
+	for _, line in ipairs(ns.CVars:Describe()) do
+		said = said or line:find("SoftTargetInteractRange = 20.000000 .*a change waits for the fight to end") ~= nil
+	end
+	truthy(said, "the status says what is waiting")
+	M.LeaveCombat()
+	eq(M.cvars.SoftTargetInteractRange, "10.000000", "the fight is over: it goes back")
+	eq(ns.CVars.waiting.SoftTargetInteractRange, nil, "nothing waits any more")
+	eq(ns.db.cvarBackup.SoftTargetInteractRange, nil, "and nothing is owed")
+	eq(#ns.GetProblems(), 0, "no refusal in all of it")
+end)
+
+test("a guarded console variable that is to be set in a fight waits too", function()
+	Load()
+	ns.db.softInteract = false
+	ns.Refresh()
+	eq(M.cvars.SoftTargetInteract, "1", "Interact left to the game")
+	M.gameCVarRule = true
+	M.EnterCombat()
+	ns.db.softInteract = true
+	ns.CVars:Apply()
+	eq(#M.refusedCVars, 0, "the game was asked nothing it refuses")
+	eq(M.cvars.SoftTargetInteract, "1", "not set in the fight")
+	eq(ns.db.cvarBackup.SoftTargetInteract, nil, "and nothing is noted as changed")
+	eq(ns.db.cvarApplied.SoftTargetInteract, nil, "since nothing was")
+	eq(M.cvars.interactKeyWarningTutorial, "1", "what the game does not guard is set")
+	truthy(ns.CVars.waiting.SoftTargetInteract, "the wait is noted")
+	M.LeaveCombat()
+	eq(M.cvars.SoftTargetInteract, "3", "set when the fight ends")
+	eq(ns.db.cvarBackup.SoftTargetInteract, "1", "with the player's own value noted then")
+	eq(ns.CVars.waiting.SoftTargetInteract, nil, "and nothing waits any more")
+end)
+
+test("the game is asked which console variables it guards, and its answer counts beside the two known ones", function()
+	M.guardedCVars.SoftTargetEnemyArc = true -- a later build guards one more
+	Load()
+	M.gameCVarRule = true
+	M.EnterCombat()
+	ns.db.frontTargeting = true
+	ns.CVars:Apply()
+	eq(#M.refusedCVars, 0, "it is not asked for in a fight")
+	eq(M.cvars.SoftTargetEnemyArc, "2", "and waits")
+	M.LeaveCombat()
+	eq(M.cvars.SoftTargetEnemyArc, "1", "until the fight ends")
+	local said = false
+	for _, line in ipairs(ns.CVars:Describe()) do
+		said = said or line:find("SoftTargetEnemyArc = 1 .*the game lets no addon change it in a fight") ~= nil
+	end
+	truthy(said, "the status marks the guarded ones")
+end)
+
+test("a client that does not say which console variables it guards has the two known ones held all the same", function()
+	M.noCVarInfo = true
+	Load()
+	M.gameCVarRule = true
+	M.EnterCombat()
+	M.Fire("PLAYER_LOGOUT")
+	eq(#M.refusedCVars, 0, "nothing the game refuses was asked")
+	eq(ns.db.cvarBackup.SoftTargetInteract, "1", "the player's own value is kept")
+	C_CVar = nil -- or has no such question at all
+	M.Fire("PLAYER_LOGOUT")
+	eq(#M.refusedCVars, 0, "the same")
+end)
+
+test("a console variable the game does not take a change of is marked in the status", function()
+	M.deafCVars.GamePadCursorCentering = true
+	M.cvars.GamePadCursorCentering = "1"
+	Load()
+	eq(M.cvars.GamePadCursorCentering, "1", "the game left it as it was")
+	truthy(ns.CVars.untaken.GamePadCursorCentering, "which is noted")
+	local said = false
+	for _, line in ipairs(ns.CVars:Describe()) do
+		said = said or line:find("GamePadCursorCentering = 1 .*the game did not take the last change") ~= nil
+	end
+	truthy(said, "and said")
+	M.deafCVars.GamePadCursorCentering = nil
+	ns.Refresh()
+	eq(M.cvars.GamePadCursorCentering, "0", "asked again the next time the settings are applied")
+	eq(ns.CVars.untaken.GamePadCursorCentering, nil, "and taken: the mark is gone")
+end)
+
+test("a button's name in other letters is the same button: nothing is changed and nothing owed", function()
+	M.cvars.GamePadCursorLeftClick = "padlstick"
+	Load()
+	eq(M.cvars.GamePadCursorLeftClick, "padlstick", "left as the player has it")
+	eq(ns.db.cvarBackup.GamePadCursorLeftClick, nil, "with nothing to put back")
+end)
+
+test("each console variable is changed under its own name, for a report of a refusal", function()
+	Load()
+	ns.db.softInteract = false
+	ns.Refresh()
+	local taken = SetCVar -- a game that refuses two of them out of a fight too, for a reason of its own
+	local refuses = { SoftTargetInteract = true }
+	function SetCVar(name, value)
+		if refuses[name] then
+			return M.Refuse()
+		end
+		return taken(name, value)
+	end
+	ns.db.softInteract = true
+	ns.Refresh()
+	local refusal = ns.GetProblems()[1].refusal
+	eq(refusal.step, "setting SoftTargetInteract to 3", "the refusal names the variable and the value")
+	truthy(refusal.where:find("CVars%.lua:%d+"), "and the line that asked: " .. tostring(refusal.where))
+	truthy(ns.CVars.untaken.SoftTargetInteract, "the status marks it as not taken")
+	eq(M.cvars.interactKeyWarningTutorial, "1", "the others were set")
+	refuses.interactKeyWarningTutorial = true
+	ns.db.softInteract = false
+	ns.Refresh()
+	eq(#ns.GetProblems(), 2, "one that cannot be put back is another refusal")
+	eq(ns.GetProblems()[2].refusal.step, "putting interactKeyWarningTutorial back to 0", "named as what it is")
+end)
+
 test("stays idle while Blizzard's Gamepad UI mode is on", function()
 	M.gamepadUI = true
 	Load()
@@ -1694,14 +1851,123 @@ test("the game refusing a call is kept for status, with which call it was", func
 	Load()
 	M.Fire("ADDON_ACTION_BLOCKED", "SomeOtherAddon", "CastSpellByName()")
 	eq(#ns.GetProblems(), 0, "another addon's trouble is not ours")
+	eq(Printed("refused"), false, "and nothing is said of it")
+	M.stack = "[C]: in function 'SetGamePadCursorControl'\n[Interface/AddOns/GamepadUnlocked/Mouse.lua]:100: in function <Interface/AddOns/GamepadUnlocked/Mouse.lua:96>"
 	M.Fire("ADDON_ACTION_BLOCKED", "GamepadUnlocked", "SetGamePadCursorControl()")
-	M.Fire("ADDON_ACTION_FORBIDDEN", "GamepadUnlocked", "SetGamePadCursorControl()")
+	M.Fire("ADDON_ACTION_BLOCKED", "GamepadUnlocked", "SetGamePadCursorControl()")
 	eq(#ns.GetProblems(), 1, "ours is kept")
 	eq(ns.GetProblems()[1].count, 2, "and counted")
-	truthy(Printed("Something went wrong inside Gamepad Unlocked"), "said in chat the first time")
+	eq(Printed("refused"), false, "and nothing is said in chat: only status has it")
+	eq(Printed("Something went wrong inside Gamepad Unlocked"), false, "in its own words: it is not an error of Gamepad Unlocked's")
+	M.printed = {}
+	M.Fire("ADDON_ACTION_FORBIDDEN", "GamepadUnlocked", "SetGamePadCursorControl()")
+	eq(#ns.GetProblems(), 2, "a call that is never allowed is another matter than one refused for now")
+	eq(Printed("refused"), false, "still nothing in chat")
 	SlashCmdList.GAMEPADUNLOCKED("status")
 	truthy(Printed("2 time%(s%): The game refused to let Gamepad Unlocked call SetGamePadCursorControl%(%)"), "and status names the call")
+	truthy(Printed("1 time%(s%): The game refused to let Gamepad Unlocked call SetGamePadCursorControl%(%)"), "both of them")
+	truthy(Printed("never allowed to an addon"), "and says which kind the second was")
 	eq(#M.luaErrors, 0, "it is not a Lua error, so nothing goes to the error handler")
+end)
+
+test("a refusal in a fight, while one of the game's events is answered, says both", function()
+	Load()
+	ns.On("PLAYER_TARGET_CHANGED", function()
+		M.Refuse()
+	end)
+	M.EnterCombat()
+	M.Fire("PLAYER_TARGET_CHANGED")
+	local refusal = ns.GetProblems()[1].refusal
+	eq(refusal.fight, true, "a fight was on")
+	eq(refusal.event, "PLAYER_TARGET_CHANGED", "and this was the event")
+	eq(refusal.step, nil, "no step was named")
+	M.printed = {}
+	SlashCmdList.GAMEPADUNLOCKED("status")
+	truthy(Printed("in a fight, answering PLAYER_TARGET_CHANGED%."), "the status says so")
+	M.LeaveCombat()
+	M.Refuse()
+	eq(#ns.GetProblems(), 2, "the same call out of a fight is kept apart")
+	eq(ns.GetProblems()[2].refusal.event, nil, "and no event is being answered any more")
+end)
+
+test("the way to a refused call is read from the game's account of its stack, in each of its forms", function()
+	Load()
+	local function Where(stack)
+		M.stack = stack
+		M.Refuse()
+		local problems = ns.GetProblems()
+		return problems[#problems].refusal.where
+	end
+	eq(Where("[C]: ?\n[C]: in function 'SetCVar'\n"
+		.. "[Interface/AddOns/Blizzard_SharedXMLBase/CvarUtil.lua]:13: in function <Interface/AddOns/Blizzard_SharedXMLBase/CvarUtil.lua:9>\n"
+		.. "[tail call]: ?\n"
+		.. "[Interface/AddOns/GamepadUnlocked/CVars.lua]:268: in function <Interface/AddOns/GamepadUnlocked/CVars.lua:266>\n"
+		.. "[Interface/AddOns/GamepadUnlocked/Core.lua]:480: in function 'Refresh'"),
+		"SetCVar < Blizzard_SharedXMLBase/CvarUtil.lua:13 < CVars.lua:268 < Core.lua:480", "this client's")
+	eq(Where("[string \"=[C]\"]: in function `Show'\n[string \"@Interface/AddOns/GamepadUnlocked/Bars.lua\"]:295: in function `Apply'\n[string \"=(tail call)\"]: ?"),
+		"Show < Bars.lua:295", "an older client's")
+	eq(Where("[C]: in function 'SetScale'\nInterface\\AddOns\\GamepadUnlocked\\Bars.lua:273: in function 'OnSetChanged'"),
+		"SetScale < Bars.lua:273", "with the folders written the other way")
+	eq(Where("[C]: ?\n[C]: ?"), nil, "nothing where the game names nothing")
+	eq(Where("[C]: ?\n[C]: ?"), nil, "nor the second time the same account comes")
+	local problems = ns.GetProblems()
+	eq(problems[#problems].count, 2, "which is the same refusal, counted")
+	-- An account seen before reads as it did: it is the same refusal, and no new one.
+	local before = #problems
+	Where("[C]: in function 'SetScale'\nInterface\\AddOns\\GamepadUnlocked\\Bars.lua:273: in function 'OnSetChanged'")
+	eq(#problems, before, "no new refusal for a way seen before")
+	for _, problem in ipairs(problems) do
+		if problem.refusal.where == "SetScale < Bars.lua:273" then
+			eq(problem.count, 2, "the one it was is counted once more")
+		end
+	end
+	M.printed = {}
+	SlashCmdList.GAMEPADUNLOCKED("status")
+	truthy(Printed("The game gave no trace of where it was asked from%."), "and the status says that too")
+	local long = {}
+	for line = 1, 40 do
+		long[line] = ("[Interface/AddOns/GamepadUnlocked/Core.lua]:%d: in function <x>"):format(line)
+	end
+	local _, steps = Where(table.concat(long, "\n")):gsub(" < ", "")
+	eq(steps, 9, "a long way there is cut to its first ten lines")
+end)
+
+test("a client without an account of its stack still has its refusals kept", function()
+	debugstack = nil
+	Load()
+	M.Refuse()
+	eq(#ns.GetProblems(), 1, "kept")
+	eq(ns.GetProblems()[1].refusal.where, nil, "without the way there")
+end)
+
+test("a step that ends in an error does not lend its name to a later refusal", function()
+	Load()
+	M.expectErrors = true
+	eq(ns.Try(ns.Doing, "a step that fails", error, "it failed"), false, "the step fails")
+	eq(ns.Doing("an outer step", function()
+		return ns.Doing("an inner step", function() return "done" end)
+	end), "done", "a step inside a step gives back what it returns")
+	M.Advance(0.02)
+	M.Refuse()
+	local problems = ns.GetProblems()
+	eq(problems[#problems].refusal.step, nil, "the refusal a frame later has no step")
+end)
+
+test("a refused call is told by the step it came in, and a recording carries it with where it came from", function()
+	Load()
+	ns.Trace:Start()
+	M.now = M.now + 42
+	for _ = 1, 3 do ns.Doing("trying something", M.Refuse) end
+	local problems = ns.GetProblems()
+	eq(#problems, 1, "the same call from the same place is the same refusal")
+	eq(problems[1].count, 3, "and counted")
+	eq(problems[1].refusal.step, "trying something", "with the step that was named")
+	SlashCmdList.GAMEPADUNLOCKED("status")
+	truthy(Printed("First time: 42 seconds after login, out of a fight, while trying something%."), "status says when")
+	truthy(Printed("Asked from: .*Core%.lua:%d+"), "and where from")
+	local text = ns.Trace:GetText()
+	truthy(text:find("REFUSED The game refused to let Gamepad Unlocked call UNKNOWN%(%)%. First time: [^\n]* Asked from: "), "as it happens")
+	truthy(text:find("ERROR since login, 3 time%(s%): The game refused[^\n]*\n   First time: [^\n]*\n   Asked from: "), "and in the list at the end")
 end)
 
 ---------------------------------------------------------------------------
@@ -4600,7 +4866,7 @@ local function PageHolds()
 end
 local PAGE1, PAGE2, PAGE3 = "189 190 191 192 193 194 195 196", "221 222 223 224 225 226 227 228", "253 254 255 256 257 258 259 260"
 
-test("Hold for page 2: up while the button is down, in a fight; let go is page 1, and it is never saved", function()
+test("Hold for page 2: up while the button is down, in a fight; let go is the page before, and it is never saved", function()
 	PageHolds()
 	M.EnterCombat()
 	M.KeyDown("PADLSHOULDER")
@@ -4619,16 +4885,40 @@ test("Hold for page 2: up while the button is down, in a fight; let go is page 1
 	M.LeaveCombat()
 end)
 
-test("Hold for page 2 from another page returns to page 1; the page arrows wait while one is held", function()
+test("Hold for page 2 from another page returns to that page; the page arrows wait while one is held", function()
 	PageHolds()
 	SlashCmdList.GAMEPADUNLOCKED("page 3")
 	eq(ns.profile.page, 3, "turned to page 3")
 	M.KeyDown("PADLSHOULDER")
 	M.MouseClick(M.frames.GamepadUnlockedPageNext)
 	eq(Slots(1), PAGE2, "an arrow does nothing meanwhile")
+	eq(ns.profile.page, 3, "a reload with the button down comes back to page 3")
 	M.KeyUp("PADLSHOULDER")
-	eq(Slots(1), PAGE1, "page 1")
-	eq(ns.profile.page, 1, "remembered")
+	eq(Slots(1), PAGE3, "page 3 again")
+	eq(KeySlots(1), PAGE3, "its keys too")
+	eq(ns.profile.page, 3, "and still the one remembered")
+end)
+
+test("both holds from page 2 or 3 come back there, in a fight, and a page turned to since is the one to come back to", function()
+	PageHolds()
+	SlashCmdList.GAMEPADUNLOCKED("page 2")
+	M.EnterCombat()
+	M.KeyDown("PADRSHOULDER")
+	eq(Slots(1), PAGE3, "page 3 held")
+	M.KeyDown("PADLSHOULDER")
+	eq(Slots(1), PAGE2, "the last press wins")
+	M.KeyUp("PADRSHOULDER")
+	M.KeyUp("PADLSHOULDER")
+	eq(Slots(1), PAGE2, "both let go: page 2")
+	M.MouseClick(M.frames.GamepadUnlockedPageNext)
+	eq(ns.profile.page, 3, "turned to page 3 to stay")
+	for _ = 1, 3 do
+		M.KeyDown("PADLSHOULDER")
+		eq(Slots(1), PAGE2, "page 2 held")
+		M.KeyUp("PADLSHOULDER")
+		eq(Slots(1), PAGE3, "back on page 3, each time")
+	end
+	M.LeaveCombat()
 end)
 
 test("a page hold does nothing without that page, and a button whose job changes page by page lets go too", function()
@@ -4647,17 +4937,19 @@ test("a page hold does nothing without that page, and a button whose job changes
 	eq(Slots(1), PAGE1, "let go")
 end)
 
-test("a page held up as a window takes the controller, or as a setting changes, goes back to page 1", function()
+test("a page held up as a window takes the controller, or as a setting changes, goes back to the page before", function()
 	PageHolds()
+	SlashCmdList.GAMEPADUNLOCKED("page 3")
 	M.KeyDown("PADLSHOULDER")
 	ns.Bindings:Suspend()
-	eq(Slots(1), PAGE1, "back when the bar lets go of its buttons")
+	eq(Slots(1), PAGE3, "back when the bar lets go of its buttons")
 	M.KeyUp("PADLSHOULDER")
 	ns.Bindings:Resume()
-	eq(Slots(1), PAGE1, "and the late release changes nothing")
+	eq(Slots(1), PAGE3, "and the late release changes nothing")
 	M.KeyDown("PADLSHOULDER")
 	ns.Refresh()
-	eq(Slots(1), PAGE1, "a refresh")
+	eq(Slots(1), PAGE3, "a refresh")
+	eq(ns.profile.page, 3, "nothing of a held page was saved")
 	M.KeyUp("PADLSHOULDER")
 	M.KeyDown("PADLSHOULDER")
 	eq(Slots(1), PAGE2, "and it works the next time")

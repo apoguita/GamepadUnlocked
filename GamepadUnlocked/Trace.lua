@@ -195,7 +195,7 @@ function Trace:GetText()
 		text = text .. ("\n(%d more lines did not fit)"):format(dropped)
 	end
 	for _, problem in ipairs(ns.GetProblems()) do
-		text = text .. ("\nERROR since login, %d time(s): %s"):format(problem.count, problem.text)
+		text = text .. ("\nERROR since login, %d time(s): %s"):format(problem.count, table.concat(ns.DescribeProblem(problem), "\n   "))
 	end
 	return text
 end

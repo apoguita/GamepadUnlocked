@@ -52,6 +52,17 @@ local M = {
 	floatCVars = { SoftTargetInteractRange = true }, -- the client stores these as "20.000000"
 	-- Not secure (C_CVar.GetCVarInfo on Forever 1.60.1, per WowVision): an addon may change these in a fight.
 	openCVars = { SoftTargetWithLocked = true },
+	-- The console variables the client marks "secure": an addon may not change one in a fight.
+	guardedCVars = { SoftTargetInteract = true, SoftTargetInteractRange = true, SoftTargetEnemy = true, SoftTargetForce = true,
+		ActionButtonUseKeyDown = true },
+	-- How a console variable written in a fight is met. false: with an error, unless it is one of
+	-- openCVars. true: as the game meets it: a guarded one is left as it was and refused with an
+	-- event that names nothing, any other is taken. For leaving the game in the middle of a fight.
+	gameCVarRule = false,
+	refusedCVars = {},     -- the writes the client refused, in order: "SoftTargetInteract=1"
+	noCVarInfo = false,    -- a client that cannot say which console variables are guarded
+	deafCVars = {},        -- [name] = true for a console variable the client will not change, and says nothing about
+	stack = nil,           -- what debugstack answers, where a test says so; else what Lua says of its own stack
 	actions = {},          -- [slot] = { texture, usable, noMana, cooldown, count, current, equipped, text }
 	used = {},             -- UseAction calls: { slot, unit, button }
 	commands = {},         -- binding commands run: { name, "down" | "up" }
@@ -1730,10 +1741,42 @@ function IsModifiedClick(action) return action == "PICKUPACTION" and M.pickupMod
 ---------------------------------------------------------------------------
 function InCombatLockdown() return M.combat end
 function GetCVar(name) return M.cvars[name] end
+-- The game refuses a call without an error: the call does nothing, and one of two events says
+-- so while the call is still being made. On this client the event names every call "UNKNOWN()".
+function M.Refuse(event)
+	M.Fire(event or "ADDON_ACTION_BLOCKED", "GamepadUnlocked", "UNKNOWN()")
+end
+
 function SetCVar(name, value)
 	assert(M.cvars[name] ~= nil, "unknown cvar " .. tostring(name))
-	if M.combat and insecure() and not M.openCVars[name] then error("BLOCKED: SetCVar in combat", 2) end
+	if M.combat and insecure() then
+		if not M.gameCVarRule then
+			if not M.openCVars[name] then error("BLOCKED: SetCVar in combat", 2) end
+		elseif M.guardedCVars[name] then
+			M.refusedCVars[#M.refusedCVars + 1] = name .. "=" .. tostring(value)
+			M.Refuse()
+			return nil
+		end
+	end
+	if M.deafCVars[name] then return nil end
 	M.cvars[name] = M.floatCVars[name] and ("%.6f"):format(tonumber(value)) or tostring(value)
+	return true
+end
+
+-- value, default, kept by the account, kept by the character, locked, guarded ("secure"), read-only
+C_CVar = {
+	GetCVarInfo = function(name)
+		local value = M.cvars[name]
+		if value == nil or M.noCVarInfo then return end
+		return value, value, false, false, false, M.guardedCVars[name] == true, false
+	end,
+}
+
+-- The game's own account of the stack. Here it is Lua's, which names the same lines in another form.
+function debugstack(start)
+	if M.stack then return M.stack end
+	local text = debug.traceback("", (start or 1) + 1)
+	return (text:gsub("^.-stack traceback:\n", "", 1))
 end
 function GetCVarBool(name) return M.cvars[name] == "1" end
 function GetBuildInfo() return "1.60.1", "70888", "Nov 10 2026", 16001 end

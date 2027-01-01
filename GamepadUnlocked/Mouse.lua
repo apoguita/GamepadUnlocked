@@ -95,9 +95,9 @@ end
 
 local function AskForPointer()
 	if SetGamePadFreeLook then
-		SetGamePadFreeLook(false)
+		ns.Doing("taking the camera off the stick", SetGamePadFreeLook, false)
 	end
-	SetGamePadCursorControl(true)
+	ns.Doing("bringing the mouse pointer out", SetGamePadCursorControl, true)
 end
 
 -- The button Gamepad Unlocked makes the left (side 1) or right (side 2) mouse button, or nil when that
@@ -186,9 +186,9 @@ function Mouse:PutAway(toCamera)
 		return false
 	end
 	request = nil
-	SetGamePadCursorControl(false)
+	ns.Doing("putting the mouse pointer away", SetGamePadCursorControl, false)
 	if toCamera and SetGamePadFreeLook then
-		SetGamePadFreeLook(true)
+		ns.Doing("giving the stick back to the camera", SetGamePadFreeLook, true)
 	end
 	history.last = "put away"
 	return true

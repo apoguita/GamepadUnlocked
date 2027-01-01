@@ -336,8 +336,8 @@ Layout.COMMANDS = {
 Layout.CURSOR_COMMAND = "GAMEPADUNLOCKED_TOGGLECURSOR"
 Layout.CURSOR_ROLE = "cmd:" .. Layout.CURSOR_COMMAND
 Layout.PAGE_ROLES = { { "GAMEPADUNLOCKED_NEXTPAGE", "Next page", 1 }, { "GAMEPADUNLOCKED_PREVPAGE", "Previous page", -1 } }
--- A page shown for as long as the button is held; let go, the bar is back on page 1. (From
--- FreeControl 1.10.0, by Sky Truax.) The third field is the page.
+-- A page shown for as long as the button is held; let go, the bar is back on the page it
+-- was on. (From FreeControl 1.10.0 and 1.10.9, by Sky Truax.) The third field is the page.
 Layout.HOLD_ROLES = { { "GAMEPADUNLOCKED_HOLDPAGE2", "Hold for page 2", 2 }, { "GAMEPADUNLOCKED_HOLDPAGE3", "Hold for page 3", 3 } }
 Layout.RELEASE_ROLE_COMMAND = "GAMEPADUNLOCKED_RELEASELAYER"
 -- The two bar modifiers: held (or pressed, with Bars can be toggled on) for the LT and the RT bar,

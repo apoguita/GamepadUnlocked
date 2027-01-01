@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.0.11
+
+- ***Hold for page 2* and *Hold for page 3* go back to the page you were on.** Letting go always
+  went to page 1 before. Now a hold from page 3 ends on page 3, so two sets of spells can each have
+  a page to live on, with a third that both reach for. From FreeControl 1.10.9, by Sky Truax.
+- **Fixed:** a reload, a logout or a changed setting while a hold button was down left the bar on
+  page 1, whatever page you had been on.
+- **Fixed:** reloading or closing the game in the middle of a fight could lose your own settings for
+  the game's Interact key (whether it is on, and how far it reaches). They are kept now, and put
+  back when they can be. From FreeControl 1.10.8, by Sky Truax.
+- `/gpu status` says when and where it happened if the game refuses something the addon asked for,
+  and marks the game settings that cannot be changed in a fight. Nothing of it is said in chat. From FreeControl 1.10.8 too.
+
 ## 1.0.9
 
 - **New: a Warlock's bars can change with the demon that is out**, the way a Druid's change with

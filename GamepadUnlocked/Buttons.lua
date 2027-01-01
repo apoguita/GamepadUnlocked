@@ -683,7 +683,7 @@ local function RoleTooltip(widget)
 		if command == Layout.CURSOR_COMMAND then
 			GameTooltip:AddLine(("Press it to bring the mouse pointer out, and again to put it away. The right stick moves the pointer; %s."):format(ns.Mouse:DescribeClicks()), 0.8, 0.8, 0.8, true)
 		elseif Layout.GetHeldPage(command) then
-			GameTooltip:AddLine("Hold to switch pages. Let go to return to page 1.", 0.8, 0.8, 0.8, true)
+			GameTooltip:AddLine("Hold to show this page. Let go to return to the page you were on.", 0.8, 0.8, 0.8, true)
 		elseif Layout.GetCommandForm(command) then
 			GameTooltip:AddLine("This button changes to that stance or form.", 0.8, 0.8, 0.8, true)
 		end

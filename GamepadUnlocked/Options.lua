@@ -388,7 +388,11 @@ local function PrintStatus()
 		ns.Print("Errors since login: none.")
 	end
 	for _, problem in ipairs(problems) do
-		ns.Print(("|cffff4040Error|r since login, %d time(s): %s"):format(problem.count, problem.text))
+		local lines = ns.DescribeProblem(problem)
+		ns.Print(("|cffff4040Error|r since login, %d time(s): %s"):format(problem.count, lines[1]))
+		for index = 2, #lines do
+			ns.Print("   " .. lines[index])
+		end
 	end
 end
 Options.PrintStatus = PrintStatus

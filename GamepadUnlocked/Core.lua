@@ -531,27 +531,37 @@ end
 -- can be reported even with errors hidden. One failing handler or button does not stop the next.
 local MAX_PROBLEMS = 8 -- different errors kept; repeats of a kept one are only counted
 local problems = {}    -- { text = "...", count = n }, in order of first appearance
-local problemByText = {}
+local problemByKey = {}
+local saidError = false
 
-local function Record(text)
-	local problem = problemByText[text]
+-- Keeps a problem under `key`, or counts it once more. Returns it, and true when it is new;
+-- nothing when the list is full.
+local function Record(key, text)
+	local problem = problemByKey[key]
 	if problem then
 		problem.count = problem.count + 1
-	elseif #problems < MAX_PROBLEMS then
-		problem = { text = text, count = 1 }
-		problems[#problems + 1] = problem
-		problemByText[text] = problem
-		if #problems == 1 then
+		return problem, false
+	elseif #problems >= MAX_PROBLEMS then
+		return nil
+	end
+	problem = { text = text, count = 1 }
+	problems[#problems + 1] = problem
+	problemByKey[key] = problem
+	return problem, true
+end
+
+local function OnError(message)
+	local text = tostring(message)
+	local _, new = Record(text, text)
+	if new then
+		if not saidError then
+			saidError = true
 			ns.Print("|cffff4040Something went wrong inside Gamepad Unlocked|r, so part of the bar may not be updating. Type /gpu status to see the error.")
 		end
 		if ns.Trace then
 			ns.Trace:Add("ERROR " .. text)
 		end
 	end
-end
-
-local function OnError(message)
-	Record(tostring(message))
 	geterrorhandler()(message)
 	return message
 end
@@ -565,14 +575,157 @@ function ns.GetProblems()
 	return problems
 end
 
+---------------------------------------------------------------------------
+-- Calls the game refuses
+---------------------------------------------------------------------------
 -- The game refuses some calls from addons, in a fight above all. That is not an error in Lua:
--- the call simply does nothing and the game announces it with one of these events, which nobody
+-- the call simply does nothing and the game announces it with one of two events, which nobody
 -- sees. They are kept with the errors, so that a button that quietly does nothing can be traced.
-local function OnBlocked(_, addon, what)
-	if addon == ADDON then
-		Record(("The game refused to let Gamepad Unlocked call %s."):format(tostring(what)))
+-- (From FreeControl 1.10.8, by Sky Truax.)
+--
+-- The event carries a name for the call, and on this client the name is as a rule "UNKNOWN()",
+-- whatever the call was: other addons' reports show it for a console variable, a frame and a chat
+-- message alike. So the name tells nothing. What does tell the calls apart is where the
+-- call was made from and when. The game sends the event while the refused call is still
+-- being made (the documentation marks it synchronous), so the lines of code that led to it can
+-- be read off at that very moment, and the rest is known here: whether a fight was on, how long
+-- after login it was, which of the game's events was being answered, and which step of its own
+-- Gamepad Unlocked had named (ns.Doing).
+local MAX_CHAIN = 10 -- lines of the way there that are kept
+
+local doing, doingAt -- the step named by ns.Doing, and the frame it was named in
+local handling       -- the game event being answered, set by the dispatcher below
+local loginTime      -- when PLAYER_LOGIN came
+
+-- Frames are counted, to know whether two things happened in the same one.
+local frameCount = 0
+CreateFrame("Frame"):SetScript("OnUpdate", function()
+	frameCount = frameCount + 1
+end)
+
+-- Runs fn(...) under a name, for a report of a refusal to carry: "setting SoftTargetInteract to
+-- 3". A step that ends in an error leaves its name behind, so a name only counts in the frame
+-- it was given in: a refusal comes while the call is being made, never a frame later.
+function ns.Doing(what, fn, ...)
+	local before, beforeAt = doing, doingAt
+	doing, doingAt = what, frameCount
+	local function Done(...)
+		doing, doingAt = before, beforeAt
+		return ...
+	end
+	return Done(fn(...))
+end
+
+-- The way to a call, innermost first, from what the game says of its stack: "CVars.lua:247" for
+-- a line of this addon, "Blizzard_SharedXMLBase/CvarUtil.lua:13" for a line of anyone else's,
+-- and the name alone for one of the game's own functions where it has one ("SetCVar").
+local function Chain(raw)
+	if type(raw) ~= "string" then
+		return nil
+	end
+	local parts = {}
+	for line in raw:gmatch("[^\r\n]+") do
+		local folder, file, number = line:match("([^/\\\"@%[%]%s]+)[/\\]([^/\\\"@%[%]]+%.lua)[\"%]]*:(%d+)")
+		local part
+		if file then
+			part = (folder == ADDON and "" or folder .. "/") .. file .. ":" .. number
+		else
+			part = line:match("in function [`'\"]([%w_%.:]+)[`'\"]")
+		end
+		if part and part ~= parts[#parts] and #parts < MAX_CHAIN then
+			parts[#parts + 1] = part
+		end
+	end
+	return #parts > 0 and table.concat(parts, " < ") or nil
+end
+
+-- A call that is refused once is often refused again and again from the same place, so the way
+-- there is worked out once for each account of the stack (and for a handful of them at most).
+local MAX_ACCOUNTS = 40
+local chains, accounts = {}, 0
+
+local function Way(raw)
+	if type(raw) ~= "string" then
+		return nil
+	end
+	local known = chains[raw]
+	if known ~= nil then
+		return known or nil
+	end
+	local chain = Chain(raw)
+	if accounts < MAX_ACCOUNTS then
+		accounts = accounts + 1
+		chains[raw] = chain or false
+	end
+	return chain
+end
+
+local function NoteRefusal(event, what, raw)
+	local now = GetTime()
+	local fight = InCombatLockdown() and true or false
+	local step = doing ~= nil and doingAt == frameCount and doing or nil
+	local where = Way(raw)
+	local key = table.concat({ event, tostring(what), fight and "fight" or "calm", step or "", handling or "", where or "" }, "|")
+	local problem, new = Record(key, ("The game refused to let Gamepad Unlocked call %s."):format(tostring(what)))
+	if not new then
+		return
+	end
+	problem.refusal = {
+		forbidden = event == "ADDON_ACTION_FORBIDDEN",
+		fight = fight,
+		step = step,
+		event = handling,
+		where = where,
+		after = loginTime and (now - loginTime) or nil,
+	}
+	-- Nothing is said in chat: it is mostly harmless, and /gpu status has it for whoever looks.
+	if ns.Trace then
+		ns.Trace:Add("REFUSED " .. table.concat(ns.DescribeProblem(problem), " "))
 	end
 end
+
+-- What /gpu status and /gpu trace say of a problem: one line for an error, and for a refusal a
+-- second and a third with when it was and where it was asked from.
+function ns.DescribeProblem(problem)
+	local lines = { problem.text }
+	local refusal = problem.refusal
+	if not refusal then
+		return lines
+	end
+	local when
+	if not refusal.after then
+		when = "while the game was still loading"
+	elseif refusal.after < 90 then
+		when = ("%d seconds after login"):format(math.floor(refusal.after + 0.5))
+	else
+		when = ("%d minutes after login"):format(math.floor(refusal.after / 60 + 0.5))
+	end
+	local parts = { when, refusal.fight and "in a fight" or "out of a fight" }
+	if refusal.step then
+		parts[#parts + 1] = "while " .. refusal.step
+	end
+	if refusal.event then
+		parts[#parts + 1] = "answering " .. refusal.event
+	end
+	lines[#lines + 1] = ("First time: %s.%s"):format(table.concat(parts, ", "),
+		refusal.forbidden and " The game says this one is never allowed to an addon." or "")
+	lines[#lines + 1] = refusal.where and ("Asked from: " .. refusal.where)
+		or "The game gave no trace of where it was asked from."
+	return lines
+end
+
+-- A frame of its own, and no ns.Try around the look at the stack: what the game says of the
+-- stack starts with whoever called this function, and that has to be the game itself.
+local refusals = CreateFrame("Frame")
+refusals:RegisterEvent("ADDON_ACTION_BLOCKED")
+refusals:RegisterEvent("ADDON_ACTION_FORBIDDEN")
+refusals:SetScript("OnEvent", function(_, event, addon, what)
+	if addon ~= ADDON then
+		return
+	end
+	local raw = type(debugstack) == "function" and debugstack(2, 30, 0) or nil
+	ns.Try(NoteRefusal, event, what, raw)
+end)
 
 ---------------------------------------------------------------------------
 -- Events: modules register handlers here, Core owns the single event frame
@@ -588,14 +741,16 @@ function ns.On(event, fn)
 	table.insert(handlers[event], fn)
 end
 
+-- The event being answered is noted for a report of a refusal (above). One event can arrive
+-- inside another: the one outside is put back when the one inside is done.
 eventFrame:SetScript("OnEvent", function(_, event, ...)
+	local outside = handling
+	handling = event
 	for _, fn in ipairs(handlers[event]) do
 		ns.Try(fn, event, ...)
 	end
+	handling = outside
 end)
-
-ns.On("ADDON_ACTION_BLOCKED", OnBlocked)
-ns.On("ADDON_ACTION_FORBIDDEN", OnBlocked)
 
 ---------------------------------------------------------------------------
 -- Combat: protected frames and bindings can only be changed out of combat
@@ -651,17 +806,19 @@ local built = false
 -- Applies every setting. Out of combat only; use ns.RequestRefresh from anywhere else.
 function ns.Refresh()
 	if ns.IsActive() then
+		-- Each step has a name, for a report of something the game refused (ns.Doing). The console
+		-- variables name theirs one by one.
 		if not built then
-			ns.Bars:Create()
-			ns.Buttons:Create()
-			ns.Bindings:Create()
+			ns.Doing("building the bar", ns.Bars.Create, ns.Bars)
+			ns.Doing("building the buttons", ns.Buttons.Create, ns.Buttons)
+			ns.Doing("building the secure header", ns.Bindings.Create, ns.Bindings)
 			built = true
 		end
 		ns.CVars:Apply()
-		ns.Buttons:Assign()
-		ns.Bars:Apply()
-		ns.Bindings:Apply()
-		ns.Wheel:Apply()
+		ns.Doing("pointing the buttons at their slots", ns.Buttons.Assign, ns.Buttons)
+		ns.Doing("placing the bar", ns.Bars.Apply, ns.Bars)
+		ns.Doing("binding the buttons", ns.Bindings.Apply, ns.Bindings)
+		ns.Doing("setting up the wheels", ns.Wheel.Apply, ns.Wheel)
 		ns.Mouse:Apply()
 		ns.Ranks:CheckSoon() -- ranks learned while Gamepad Unlocked was off or idle
 	else
@@ -670,10 +827,10 @@ function ns.Refresh()
 			ns.Print("This client has no controller slots for the bar to keep its buttons in, so Gamepad Unlocked stays idle. Please report it (/gpu status).")
 		end
 		if built then
-			ns.Wheel:Release()
-			ns.Bindings:Clear()
+			ns.Doing("putting the wheels away", ns.Wheel.Release, ns.Wheel)
+			ns.Doing("unbinding the buttons", ns.Bindings.Clear, ns.Bindings)
 			ns.Buttons:Release()
-			ns.Bars:Hide()
+			ns.Doing("hiding the bar", ns.Bars.Hide, ns.Bars)
 		end
 		ns.Mouse:Release()
 		ns.CVars:RestoreAll()
@@ -701,15 +858,16 @@ end
 
 -- Called by the secure header (in combat too) each time it has pointed the buttons at their
 -- slots, with the page they now show. The page is remembered for the next login.
--- A page held up is not: a reload with the button still down must not leave it selected.
+-- A page held up is not: the page to stay on is still the one the player was on, and a reload
+-- with the button still down comes back to that one.
 local pageShown
 function ns.OnPageShown(page)
 	ns.Bars:OnPageChanged(page)
 	local profile = ns.profile
-	local kept = ns.Bindings.header:GetAttribute("fc-held-page") and 1 or page
-	local turned = profile.page ~= kept and kept <= profile.pageCount
+	local held = ns.Bindings.header:GetAttribute("fc-held-page")
+	local turned = not held and profile.page ~= page and page <= profile.pageCount
 	if turned then
-		profile.page = kept
+		profile.page = page
 	end
 	if turned or pageShown ~= page then
 		pageShown = page
@@ -868,6 +1026,7 @@ ns.On("ADDON_LOADED", function(_, name)
 end)
 
 ns.On("PLAYER_LOGIN", function()
+	loginTime = GetTime()
 	if ns.Profiles then ns.Profiles:OnLogin() end
 	ns.Options:Create()
 	ns.RunOutOfCombat("refresh", ns.Refresh)

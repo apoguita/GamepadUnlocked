@@ -70,12 +70,12 @@ end
 -- drop it on the slot, and let go of the lower rank that comes away on the cursor. Returns what
 -- the slot then says it holds if that is the spell, and nothing if the game did not take it.
 local function Replace(slot, entry)
-	C_SpellBook.PickupSpellBookItem(entry.index, Enum.SpellBookSpellBank.Player)
+	ns.Doing("picking a spell's newest rank up from the spell book", C_SpellBook.PickupSpellBookItem, entry.index, Enum.SpellBookSpellBank.Player)
 	if GetCursorInfo() ~= "spell" then
 		ClearCursor()
 		return nil
 	end
-	PlaceAction(slot)
+	ns.Doing("putting a spell's newest rank on a slot", PlaceAction, slot)
 	ClearCursor()
 	local kind, spell = GetActionInfo(slot)
 	if kind == "spell" and (spell == entry.spell or spell == entry.base) then
